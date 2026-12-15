@@ -55,6 +55,32 @@ workflows:
           du -h IndexPad-unsigned.ipa
           shasum -a 256 IndexPad-unsigned.ipa
 
+      - name: Upload to GitHub Release
+        script: |
+          cd "$CM_BUILD_DIR"
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "GITHUB_TOKEN 未配置，跳过 GitHub Release 上传"
+            exit 0
+          fi
+          TAG="build-$(date -u +%Y%m%d-%H%M%S)"
+          HUB="https://api.github.com/repos/C3348YANG/index-pad"
+          AUTH="Authorization: token $GITHUB_TOKEN"
+          REL=$(curl -sS -X POST -H "$AUTH" -H "Accept: application/vnd.github+json" \
+            "$HUB/releases" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"Index iPad $TAG\",\"body\":\"Codemagic build $CM_BUILD_ID\"}")
+          echo "$REL" | head -c 600
+          REL_ID=$(echo "$REL" | python3 -c "import sys,json;print(json.load(sys.stdin).get('id',''))")
+          if [ -z "$REL_ID" ]; then
+            echo "创建 Release 失败"
+            exit 1
+          fi
+          curl -sS -X POST -H "$AUTH" -H "Content-Type: application/zip" \
+            --data-binary @IndexPad-unsigned.ipa \
+            "https://uploads.github.com/repos/C3348YANG/index-pad/releases/$REL_ID/assets?name=IndexPad-unsigned.ipa" \
+            | head -c 600
+          echo ""
+          echo "Release: https://github.com/C3348YANG/index-pad/releases/tag/$TAG"
+
     artifacts:
       - IndexPad-unsigned.ipa
       - build/Build/Products/Release-iphoneos/*.app
