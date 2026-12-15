@@ -190,6 +190,9 @@ extension WebViewController: WKNavigationDelegate {
 
 extension WebViewController: WKUIDelegate {
 
+    // Xcode 27 / iOS 27 SDK 将 WKOpenPanelParameters 标为 iOS 18.4+，
+    // 低版本系统退回 WKWebView 默认的文件选择行为。
+    @available(iOS 18.4, *)
     func webView(_ webView: WKWebView,
                  runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo,
