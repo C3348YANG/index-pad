@@ -1,0 +1,172 @@
+# Index · iPad 版（1.3.0）
+
+基于现有 **Index 1.2.8**（Android / WebView 版）重制的 **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+
+| 形态 | 布局 |
+| --- | --- |
+| **竖屏** | 手机版单列界面（顶栏 + 消息区 + 底部输入框），会话列表以左侧抽屉滑出 |
+| **横屏** | 类 DeepSeek 双栏：左侧常驻会话栏（品牌头、新对话、搜索框、按「今天 / 昨天 / 7 天内 / 30 天内 / 更早」分组的会话列表、底部账号与运行时长），右侧主对话区 |
+
+顶栏左侧的汉堡按钮在横屏下变为「折叠 / 展开侧栏」，在竖屏下仍是「打开会话抽屉」。
+
+---
+
+## 一、先看这里：为什么没有直接给你一个 .ipa
+
+> **iOS 应用必须用 Xcode（macOS + iOS SDK）编译，Windows 上无法生成可安装的 ipa。**
+> 这不是配置问题，是苹果工具链的硬限制：`ipa` 里的可执行文件是 ARM64 的 Mach-O，只能由 Apple 的 clang + iOS SDK 产出。
+
+所以本目录交付的是**完整、可直接编译的 Xcode 工程**，并附了三条能真正装到 `陈奕昂的 iPad`（iPad Air 11 英寸 M3 / iPadOS 27.2.1）上的路径：
+
+### 路径 A：GitHub Actions 云构建（推荐，无 Mac 也能做）
+
+1. 新建一个 GitHub 仓库，把 `ipad/` 目录整个推上去；
+2. 仓库 → **Actions** → 左侧选 **Build iOS IPA** → **Run workflow**；
+3. 约 5–8 分钟后，在本次运行页面底部下载 `IndexPad-unsigned-ipa` 产物，得到 `IndexPad-unsigned.ipa`；
+4. 用爱思助手自签安装（见下方「路径 C」第 3 步）。
+
+工作流文件：`.github/workflows/build-ios.yml`（`macos-14` + Xcode 15，编译未签名 ipa）。
+
+### 路径 B：Mac 本地构建
+
+```bash
+cd ipad
+bash build.sh
+# 产物：ipad/IndexPad-unsigned.ipa
+```
+
+依赖：Xcode 15+、XcodeGen（`brew install xcodegen`，脚本会自动装）。
+
+### 路径 C：爱思助手有线安装（拿到 ipa 后）
+
+1. iPad 用数据线连电脑，打开爱思助手，等待设备识别；
+2. 爱思助手 → **应用** → 右上角 **导入** → 选择 `IndexPad-unsigned.ipa`；
+   （或者：**工具箱 → IPA 签名** → 添加 ipa → 填 Apple ID → 签名）
+3. 未签名 ipa 不能直接装，需要**自签**：
+   - 爱思助手「IPA 签名」：用你自己的 Apple ID 签名，7 天有效；
+   - 或 **Sideloadly**（Windows 可用）：拖入 ipa → 填 Apple ID → Start；
+4. 安装完成后，在 iPad 上 **设置 → 通用 → VPN 与设备管理** 里信任对应证书；
+5. 打开 App 即可。
+
+> 自签的应用 **7 天后会掉签**，需要重新签名安装（聊天记录和配置存在 App 沙盒里，重装会清空；如需长期使用，建议用付费开发者账号签名，有效期 1 年）。
+
+---
+
+## 二、目录结构
+
+```
+ipad/
+├── README.md                       ← 本文件
+├── project.yml                     ← XcodeGen 工程描述（生成 IndexPad.xcodeproj）
+├── build.sh                        ← macOS 一键构建未签名 ipa
+├── .github/workflows/build-ios.yml ← GitHub Actions 云构建
+├── web/                            ← 前端（与 Android 版同源，已做 iPad 适配）
+│   ├── index.html                  ← 全部业务逻辑（单文件）
+│   └── katex/                      ← 数学公式离线包
+└── IndexPad/                       ← 原生层（Swift）
+    ├── Info.plist                  ← 包名 / 版本 / 方向 / ATS
+    ├── AppDelegate.swift
+    ├── SceneDelegate.swift
+    ├── WebViewController.swift      ← WKWebView 宿主 + 文件选择 + 消息分发
+    ├── ChatClient.swift             ← SSE 流式转发 / 测试连接 / 保活 / 缓存
+    ├── LocalHTTPServer.swift        ← 127.0.0.1 静态资源服务（保证安全上下文）
+    └── Assets.xcassets/            ← App 图标、主题色、启动背景
+```
+
+---
+
+## 三、技术架构
+
+```
+┌──────────────────────────────────────────────────────┐
+│ WKWebView（http://127.0.0.1:<随机端口>/index.html）      │
+│   index.html：聊天 UI / Markdown / KaTeX / 多配置 / 锁屏 │
+└───────────────┬──────────────────────────────────────┘
+                │ postMessage({cmd, args})
+┌───────────────▼──────────────────────────────────────┐
+│ ChatClient（URLSession + SSE 解析）                    │
+│   · chat()      流式转发，按 45 ms 节流推给 JS           │
+│   · test()      测试连接                              │
+│   · cancel()    中断请求                              │
+│   · keepAlive() 生成期间不熄屏 + 后台任务续命            │
+│   · cacheSize() / clearCache()                       │
+└──────────────────────────────────────────────────────┘
+```
+
+### 为什么用本地 HTTP 服务器而不是 `loadFileURL` / 自定义 scheme
+
+`file://` 和自定义 scheme 都**不是安全上下文**（`window.isSecureContext === false`），会导致：
+
+- `crypto.subtle` 不可用 → TOTP 校验（Authenticator 锁）失效；
+- `navigator.clipboard` 不可用 → 复制按钮降级；
+- `localStorage` 在部分 iOS 版本上不稳定。
+
+而 `http://127.0.0.1:<port>` 被视为安全上下文，上述能力全部正常，行为与 Android 版的 `https://appassets.androidplatform.net` 完全一致。服务器只监听本机回环地址，不对外暴露。
+
+### 与 Android 版的差异
+
+| 项目 | Android | iPad |
+| --- | --- | --- |
+| 页面源 | `https://appassets.androidplatform.net`（`shouldInterceptRequest`） | `http://127.0.0.1:<随机端口>`（`NWListener`） |
+| JS 桥 | `window.AndroidChat`（`@JavascriptInterface`） | `window.webkit.messageHandlers.index` |
+| 回调函数 | `__nativeChunk/Usage/Done/Error/Test` | 同名，完全一致 |
+| 保活 | 前台服务 + `PARTIAL_WAKE_LOCK` | `beginBackgroundTask` + `isIdleTimerDisabled` |
+| TOTP | 原生 HMAC-SHA1 | 走 JS WebCrypto（安全上下文下可用） |
+| 文件选择 | `onShowFileChooser` | `UIDocumentPickerViewController` |
+| 横竖屏 | `screenOrientation="portrait"` 锁定 | iPad 四方向全支持 |
+
+前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**。
+
+---
+
+## 四、功能清单（与 1.2.8 一致）
+
+- 流式对话（定稿区 + 打字区，逐字出现不闪烁）
+- Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
+- KaTeX 离线数学公式（`$…$`、`$$…$$`、`\(…\)`、`\[…\]`）
+- 多套模型配置（可添加、随时切换，内置智谱 / 硅基流动 / DeepSeek / 通义 / OpenAI 预设）
+- 图片与文本文件多模态发送
+- 多会话管理（草稿与附件按对话隔离）
+- 生成期间不熄屏 + 后台保活
+- 实时用时与 token 用量
+- 部分复制（按句点选）/ 重新生成（旧回答保留为历史）
+- Authenticator 锁（每次打开 / 1·3·5·8·12·24 小时）
+- 深浅色主题
+- 存储与缓存管理
+
+**iPad 版新增：**
+
+- 横屏双栏（侧栏可折叠）
+- 会话搜索（标题 + 正文全文匹配）
+- 会话按时间分组
+- 侧栏底部账号与运行时长
+- 键盘弹出时视口自适应（`visualViewport`）
+- 旋转 / 分屏切换时自动收拢抽屉状态
+
+---
+
+## 五、构建信息
+
+| 项目 | 值 |
+| --- | --- |
+| Bundle ID | `cn.comate.indexpad` |
+| 显示名称 | Index |
+| 版本 | 1.3.0（Build 1） |
+| 最低系统 | iOS 15.0 |
+| 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
+| 架构 | arm64 |
+
+> 想改包名：改 `project.yml` 里的 `PRODUCT_BUNDLE_IDENTIFIER`。
+
+---
+
+## 六、已知限制
+
+| 项目 | 说明 |
+| --- | --- |
+| 无法在 Windows 出包 | 苹果工具链限制，必须走路径 A 或 B |
+| 自签 7 天掉签 | 免费 Apple ID 签名的固有限制 |
+| 后台保活 | iOS 无真正的前台服务，`beginBackgroundTask` 只有约 30 秒；切后台超过 30 秒后长回答可能中断（Android 版靠前台服务可长期保活） |
+| 状态栏配色 | 固定浅色文字，浅色主题下状态栏对比度略低 |
+| 分屏 / 台前调度 | 宽度 < 700pt 时自动退回单列布局 |
+| 应用图标 | 1024 单尺寸，Xcode 自动生成其余规格 |

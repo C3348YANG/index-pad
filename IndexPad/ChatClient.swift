@@ -1,0 +1,520 @@
+import Foundation
+import UIKit
+import WebKit
+
+/// 与 JS 端 `NativeChat` 对应的原生实现。
+///
+/// JS 通过 `window.webkit.messageHandlers.index.postMessage({cmd, args})` 发起调用，
+/// 原生通过 `evaluateJavaScript` 回调下列全局函数（与 Android 版完全同名）：
+/// - `window.__nativeChunk(id, delta, reasoning)`
+/// - `window.__nativeUsage(id, prompt, completion, total)`
+/// - `window.__nativeDone(id)`
+/// - `window.__nativeError(id, msg)`
+/// - `window.__nativeTest(id, ok, model, err)`
+final class ChatClient: NSObject {
+
+    static let shared = ChatClient()
+
+    private static let userAgent =
+        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.0"
+
+    private var session: URLSession!
+    private let lock = NSLock()
+    private var states: [Int: StreamState] = [:]          // taskIdentifier -> 状态
+    private var tasksById: [String: URLSessionDataTask] = [:]  // 请求 id -> 任务
+    private var flushTimer: Timer?
+
+    weak var webView: WKWebView?
+
+    private var bgTask: UIBackgroundTaskIdentifier = .invalid
+
+    // MARK: - 状态
+
+    private final class StreamState {
+        let reqId: String
+        var buffer = Data()
+        var pendingDelta = ""
+        var pendingReason = ""
+        var httpStatus = 0
+        var errorBody = ""
+        var fatalError: String?
+        var usageRetried = false
+        var retry: (() -> Void)?
+
+        init(reqId: String) { self.reqId = reqId }
+    }
+
+    private override init() {
+        super.init()
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 300
+        cfg.timeoutIntervalForResource = 900
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.httpShouldUsePipelining = false
+        session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+    }
+
+    // MARK: - 对外接口
+
+    /// 发起流式对话
+    func chat(reqId: String, payloadJSON: String) {
+        guard let data = payloadJSON.data(using: .utf8),
+              let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            emitError(reqId, "请求数据解析失败")
+            return
+        }
+
+        let baseUrl = (payload["base_url"] as? String) ?? ""
+        let apiKey = (payload["api_key"] as? String) ?? ""
+        let model = (payload["model"] as? String) ?? ""
+        let systemPrompt = (payload["system_prompt"] as? String) ?? ""
+        let temperature = (payload["temperature"] as? Double) ?? 0.7
+        let messages = (payload["messages"] as? [[String: Any]]) ?? []
+
+        let url = normalizeBase(baseUrl)
+        let makeBody: (Bool) -> Data = { [weak self] withUsage in
+            self?.buildBody(model: model, system: systemPrompt, messages: messages,
+                            temperature: temperature, withUsage: withUsage) ?? Data()
+        }
+
+        sendStream(reqId: reqId, url: url, apiKey: apiKey, body: makeBody(true),
+                   makeBody: makeBody)
+    }
+
+    /// 取消一个正在进行的请求
+    func cancel(reqId: String) {
+        lock.lock()
+        let task = tasksById.removeValue(forKey: reqId)
+        if let task = task {
+            states.removeValue(forKey: task.taskIdentifier)
+        }
+        lock.unlock()
+        task?.cancel()
+        stopFlushTimerIfIdle()
+    }
+
+    /// 测试连接（非流式）
+    func test(reqId: String, baseUrl: String, apiKey: String, model: String) {
+        guard let url = URL(string: normalizeBase(baseUrl)) else {
+            emitTest(reqId, ok: false, model: "", error: "接口地址无效")
+            return
+        }
+        let body: [String: Any] = [
+            "model": model.trimmingCharacters(in: .whitespacesAndNewlines),
+            "messages": [["role": "user", "content": "hi"]],
+            "max_tokens": 8,
+            "stream": false
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: body, options: []) else {
+            emitTest(reqId, ok: false, model: "", error: "请求构造失败")
+            return
+        }
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.httpBody = data
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("Bearer \(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))",
+                     forHTTPHeaderField: "Authorization")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+
+        let task = session.dataTask(with: req) { [weak self] data, response, error in
+            guard let self = self else { return }
+            if let error = error {
+                self.emitTest(reqId, ok: false, model: "", error: Self.describe(error))
+                return
+            }
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            if (200..<300).contains(code) {
+                var name = ""
+                if let d = text.data(using: .utf8),
+                   let obj = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+                    name = (obj["model"] as? String) ?? ""
+                }
+                self.emitTest(reqId, ok: true, model: name, error: "")
+            } else {
+                self.emitTest(reqId, ok: false, model: "", error: Self.errorMessage(text, code: code))
+            }
+        }
+        task.resume()
+    }
+
+    /// 生成期间保持后台存活 + 不熄屏
+    func setKeepAlive(_ on: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            UIApplication.shared.isIdleTimerDisabled = on
+            guard let self = self else { return }
+            if on {
+                guard self.bgTask == .invalid else { return }
+                self.bgTask = UIApplication.shared.beginBackgroundTask(withName: "cn.comate.index.chat") { [weak self] in
+                    self?.endBackground()
+                }
+            } else {
+                self.endBackground()
+            }
+        }
+    }
+
+    /// 缓存占用（JSON 字符串）
+    func cacheSizeJSON() -> String {
+        let cache = URLCache.shared
+        let bytes = cache.currentDiskUsage + cache.currentMemoryUsage
+        return "{\"bytes\":\(max(0, bytes))}"
+    }
+
+    /// 清理临时缓存（不动 localStorage 里的记录与配置）
+    func clearCache(completion: (() -> Void)? = nil) {
+        URLCache.shared.removeAllCachedResponses()
+        let types = WKWebsiteDataStore.allWebsiteDataTypes().filter {
+            $0 != WKWebsiteDataTypeLocalStorage && $0 != WKWebsiteDataTypeIndexedDBDatabases
+        }
+        WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast) {
+            DispatchQueue.main.async { completion?() }
+        }
+    }
+
+    // MARK: - 流式请求
+
+    private func sendStream(reqId: String,
+                            url: String,
+                            apiKey: String,
+                            body: Data,
+                            makeBody: ((Bool) -> Data)? = nil) {
+        guard let u = URL(string: url) else {
+            emitError(reqId, "接口地址无效")
+            return
+        }
+        var req = URLRequest(url: u)
+        req.httpMethod = "POST"
+        req.httpBody = body
+        req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        req.setValue("text/event-stream, application/json", forHTTPHeaderField: "Accept")
+        req.setValue("Bearer \(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))",
+                     forHTTPHeaderField: "Authorization")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+
+        let task = session.dataTask(with: req)
+
+        lock.lock()
+        let state = StreamState(reqId: reqId)
+        if let makeBody = makeBody {
+            // 中转站不认 stream_options 时，去掉该字段重试一次
+            state.retry = { [weak self] in
+                guard let self = self else { return }
+                self.sendStream(reqId: reqId, url: url, apiKey: apiKey,
+                                body: makeBody(false), makeBody: nil)
+            }
+        }
+        states[task.taskIdentifier] = state
+        tasksById[reqId] = task
+        lock.unlock()
+
+        startFlushTimer()
+        task.resume()
+    }
+
+    private func buildBody(model: String,
+                           system: String,
+                           messages: [[String: Any]],
+                           temperature: Double,
+                           withUsage: Bool) -> Data {
+        var out: [[String: Any]] = []
+        let sys = system.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !sys.isEmpty {
+            out.append(["role": "system", "content": sys])
+        }
+        for m in messages {
+            var item: [String: Any] = [:]
+            item["role"] = (m["role"] as? String) ?? "user"
+            // 多模态：content 为数组时原样透传（文本 + image_url）
+            if let arr = m["content"] as? [[String: Any]] {
+                item["content"] = arr
+            } else if let s = m["content"] as? String {
+                item["content"] = s
+            } else {
+                item["content"] = ""
+            }
+            out.append(item)
+        }
+
+        var body: [String: Any] = [
+            "model": model.trimmingCharacters(in: .whitespacesAndNewlines),
+            "messages": out,
+            "stream": true,
+            "temperature": temperature
+        ]
+        if withUsage {
+            body["stream_options"] = ["include_usage": true]
+        }
+        return (try? JSONSerialization.data(withJSONObject: body, options: [])) ?? Data()
+    }
+
+    // MARK: - 行解析
+
+    private func consume(line: String, state: StreamState) {
+        guard line.hasPrefix("data:") else { return }
+        let raw = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        if raw.isEmpty { return }
+        if raw == "[DONE]" { return }
+
+        guard let data = raw.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return
+        }
+
+        // 服务端在流里返回错误
+        if let err = obj["error"], !(err is NSNull) {
+            if let dict = err as? [String: Any], let msg = dict["message"] as? String {
+                state.fatalError = msg
+            } else {
+                state.fatalError = "\(err)"
+            }
+            return
+        }
+
+        // 顶层 usage（最后一个 chunk 常见）
+        if let usage = obj["usage"] as? [String: Any] {
+            emitUsageIfNeeded(state.reqId, usage)
+        }
+
+        guard let choices = obj["choices"] as? [[String: Any]], let first = choices.first else { return }
+
+        let deltaDict = (first["delta"] as? [String: Any]) ?? (first["message"] as? [String: Any])
+        if let deltaDict = deltaDict {
+            let content = (deltaDict["content"] as? String) ?? ""
+            let reasoning = (deltaDict["reasoning_content"] as? String)
+                ?? (deltaDict["reasoning"] as? String) ?? ""
+            if !content.isEmpty || !reasoning.isEmpty {
+                // pendingDelta 会被主队列的 flush 读取，统一加锁
+                lock.lock()
+                state.pendingDelta += content
+                state.pendingReason += reasoning
+                lock.unlock()
+            }
+        }
+
+        if let usage = first["usage"] as? [String: Any] {
+            emitUsageIfNeeded(state.reqId, usage)
+        }
+    }
+
+    private func emitUsageIfNeeded(_ reqId: String, _ usage: [String: Any]) {
+        let prompt = (usage["prompt_tokens"] as? Int) ?? 0
+        let completion = (usage["completion_tokens"] as? Int) ?? 0
+        let total = (usage["total_tokens"] as? Int) ?? (prompt + completion)
+        guard total > 0 else { return }
+        emit("window.__nativeUsage(\(jsString(reqId)),\(prompt),\(completion),\(total))")
+    }
+
+    // MARK: - 节流刷新（45ms，与 Android 一致）
+
+    private func startFlushTimer() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.flushTimer == nil else { return }
+            let timer = Timer(timeInterval: 0.045, repeats: true) { [weak self] _ in
+                self?.flushAll()
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            self.flushTimer = timer
+        }
+    }
+
+    private func stopFlushTimerIfIdle() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.lock.lock()
+            let idle = self.states.isEmpty
+            self.lock.unlock()
+            guard idle else { return }
+            self.flushTimer?.invalidate()
+            self.flushTimer = nil
+        }
+    }
+
+    private func flushAll() {
+        lock.lock()
+        let all = Array(states.values)
+        lock.unlock()
+        for state in all {
+            flush(state: state)
+        }
+    }
+
+    private func flush(state: StreamState) {
+        lock.lock()
+        let delta = state.pendingDelta
+        let reason = state.pendingReason
+        state.pendingDelta = ""
+        state.pendingReason = ""
+        lock.unlock()
+        guard !delta.isEmpty || !reason.isEmpty else { return }
+        emit("window.__nativeChunk(\(jsString(state.reqId)),\(jsString(delta)),\(jsString(reason)))")
+    }
+
+    // MARK: - 回调注入
+
+    private func emit(_ js: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    private func emitError(_ reqId: String, _ message: String) {
+        emit("window.__nativeError(\(jsString(reqId)),\(jsString(message)))")
+    }
+
+    private func emitDone(_ reqId: String) {
+        emit("window.__nativeDone(\(jsString(reqId)))")
+    }
+
+    private func emitTest(_ reqId: String, ok: Bool, model: String, error: String) {
+        emit("window.__nativeTest(\(jsString(reqId)),\(ok ? "true" : "false"),\(jsString(model)),\(jsString(error)))")
+    }
+
+    private func endBackground() {
+        guard bgTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(bgTask)
+        bgTask = .invalid
+    }
+
+    // MARK: - 工具
+
+    private func jsString(_ value: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed),
+              let text = String(data: data, encoding: .utf8) else {
+            return "\"\""
+        }
+        return text
+    }
+
+    private func normalizeBase(_ base: String) -> String {
+        var b = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        while b.hasSuffix("/") { b.removeLast() }
+        if b.isEmpty { b = "https://api.openai.com/v1" }
+        if b.hasSuffix("/chat/completions") { return b }
+        return b + "/chat/completions"
+    }
+
+    private static func errorMessage(_ raw: String, code: Int) -> String {
+        guard !raw.isEmpty else { return "HTTP \(code)" }
+        if let data = raw.data(using: .utf8),
+           let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            if let err = obj["error"] as? [String: Any], let m = err["message"] as? String, !m.isEmpty {
+                return "HTTP \(code) · \(m)"
+            }
+            if let m = obj["message"] as? String, !m.isEmpty {
+                return "HTTP \(code) · \(m)"
+            }
+        }
+        let text = raw.count > 300 ? String(raw.prefix(300)) : raw
+        return "HTTP \(code) · \(text)"
+    }
+
+    private static func describe(_ error: Error) -> String {
+        let ns = error as NSError
+        switch ns.code {
+        case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed:
+            return "域名解析失败，检查网络或接口地址"
+        case NSURLErrorTimedOut:
+            return "连接超时，接口地址可能不通"
+        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted:
+            return "SSL 证书校验失败"
+        case NSURLErrorCancelled:
+            return "已取消"
+        default:
+            let msg = ns.localizedDescription
+            return msg.isEmpty ? "网络请求失败（\(ns.code)）" : msg
+        }
+    }
+}
+
+// MARK: - URLSessionDataDelegate
+
+extension ChatClient: URLSessionDataDelegate {
+
+    func urlSession(_ session: URLSession,
+                    dataTask: URLSessionDataTask,
+                    didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        lock.lock()
+        if let state = states[dataTask.taskIdentifier] {
+            state.httpStatus = (response as? HTTPURLResponse)?.statusCode ?? 0
+        }
+        lock.unlock()
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.lock()
+        let state = states[dataTask.taskIdentifier]
+        lock.unlock()
+        guard let state = state else { return }
+
+        // 非 2xx：先攒起来，结束时统一作为错误信息返回
+        if state.httpStatus != 0 && !(200..<300).contains(state.httpStatus) {
+            if let text = String(data: data, encoding: .utf8) {
+                state.errorBody += text
+            }
+            return
+        }
+
+        state.buffer.append(data)
+        while let newline = state.buffer.firstIndex(of: 0x0A) {
+            let lineData = state.buffer.subdata(in: state.buffer.startIndex..<newline)
+            state.buffer.removeSubrange(state.buffer.startIndex...newline)
+            guard var line = String(data: lineData, encoding: .utf8) else { continue }
+            if line.hasSuffix("\r") { line.removeLast() }
+            consume(line: line, state: state)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        lock.lock()
+        let state = states.removeValue(forKey: task.taskIdentifier)
+        if let state = state {
+            tasksById.removeValue(forKey: state.reqId)
+        }
+        lock.unlock()
+
+        guard let state = state else { return }
+
+        // 取消
+        if let error = error as NSError?, error.code == NSURLErrorCancelled {
+            stopFlushTimerIfIdle()
+            return
+        }
+        // 网络错误
+        if let error = error {
+            flush(state: state)
+            emitError(state.reqId, Self.describe(error))
+            stopFlushTimerIfIdle()
+            return
+        }
+        // HTTP 状态异常
+        if state.httpStatus != 0 && !(200..<300).contains(state.httpStatus) {
+            let message = Self.errorMessage(state.errorBody, code: state.httpStatus)
+            let lower = message.lowercased()
+            if !state.usageRetried && (lower.contains("stream_option") || lower.contains("include_usage")) {
+                state.usageRetried = true
+                state.retry?()
+                stopFlushTimerIfIdle()
+                return
+            }
+            emitError(state.reqId, message)
+            stopFlushTimerIfIdle()
+            return
+        }
+        // 流内错误
+        if let fatal = state.fatalError {
+            emitError(state.reqId, fatal)
+            stopFlushTimerIfIdle()
+            return
+        }
+
+        flush(state: state)
+        emitDone(state.reqId)
+        stopFlushTimerIfIdle()
+    }
+}

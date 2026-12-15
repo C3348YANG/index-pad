@@ -1,0 +1,61 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: Build unsigned IPA
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project IndexPad.xcodeproj \
+            -scheme IndexPad \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tail -n 200
+
+      - name: Verify product
+        run: |
+          ls -la build/Build/Products/Release-iphoneos/ || exit 1
+          test -d build/Build/Products/Release-iphoneos/Index.app
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload IndexPad-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Index.app Payload/
+          zip -qry IndexPad-unsigned.ipa Payload
+          du -h IndexPad-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: IndexPad-unsigned-ipa
+          path: IndexPad-unsigned.ipa
+          retention-days: 30
