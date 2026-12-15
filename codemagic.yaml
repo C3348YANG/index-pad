@@ -1,0 +1,67 @@
+workflows:
+  ios-unsigned:
+    name: Build unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "IndexPad.xcodeproj"
+        XCODE_SCHEME: "IndexPad"
+    scripts:
+      - name: Show toolchain
+        script: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Install XcodeGen
+        script: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        script: |
+          cd "$CM_BUILD_DIR"
+          xcodegen generate
+          ls -la *.xcodeproj
+
+      - name: Build unsigned app
+        script: |
+          cd "$CM_BUILD_DIR"
+          set -o pipefail
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tail -n 250
+
+      - name: Package IPA
+        script: |
+          cd "$CM_BUILD_DIR"
+          APP_PATH="build/Build/Products/Release-iphoneos"
+          ls -la "$APP_PATH"
+          rm -rf Payload IndexPad-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH/Index.app" Payload/
+          zip -qry IndexPad-unsigned.ipa Payload
+          du -h IndexPad-unsigned.ipa
+          shasum -a 256 IndexPad-unsigned.ipa
+
+    artifacts:
+      - IndexPad-unsigned.ipa
+      - build/Build/Products/Release-iphoneos/*.app
+      - "*.log"
+
+    publishing:
+      email:
+        notify:
+          success: true
+          failure: true
