@@ -58,10 +58,3 @@ workflows:
     artifacts:
       - IndexPad-unsigned.ipa
       - build/Build/Products/Release-iphoneos/*.app
-      - "*.log"
-
-    publishing:
-      email:
-        notify:
-          success: true
-          failure: true
