@@ -1,0 +1,14 @@
+name: Probe Runner
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: Probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hello
+        run: |
+          echo "runner ok"
+          uname -a
