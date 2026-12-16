@@ -99,6 +99,48 @@ final class WebViewController: UIViewController {
         ])
     }
 
+    // MARK: - 文件保存 / 打开 / 分享（对齐 Android 的 saveFile / openFile / shareFile）
+
+    private var lastSavedURL: URL?
+
+    fileprivate func saveFileToIndex(name: String, mime: String, base64: String) {
+        guard let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters), !data.isEmpty else {
+            showAlert("保存失败：内容为空")
+            return
+        }
+        let fm = FileManager.default
+        guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let dir = docs.appendingPathComponent("Index", isDirectory: true)
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let safe = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? "Index_\(Int(Date().timeIntervalSince1970)).bin" : name
+            let url = dir.appendingPathComponent(safe)
+            try data.write(to: url, options: .atomic)
+            lastSavedURL = url
+            presentShare([url])
+        } catch {
+            showAlert("保存失败：\(error.localizedDescription)")
+        }
+    }
+
+    fileprivate func presentShare(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let av = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        if let pop = av.popoverPresentationController {
+            pop.sourceView = view
+            pop.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 90, width: 1, height: 1)
+            pop.permittedArrowDirections = []
+        }
+        present(av, animated: true)
+    }
+
+    fileprivate func showAlert(_ text: String) {
+        let a = UIAlertController(title: nil, message: text, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "好", style: .default))
+        present(a, animated: true)
+    }
+
     // MARK: - 原生消息分发
 
     fileprivate func handle(message: [String: Any]) {
@@ -131,6 +173,11 @@ final class WebViewController: UIViewController {
             ChatClient.shared.clearCache()
         case "cacheSize":
             break
+        case "saveFile":
+            saveFileToIndex(name: str(0), mime: str(1), base64: str(2))
+        case "openFile", "shareFile":
+            if let u = lastSavedURL { presentShare([u]) }
+            else { showAlert("还没有可打开的文件，先生成或保存一个") }
         default:
             break
         }

@@ -1,6 +1,6 @@
-# Index · iPad 版（1.3.1）
+# Index · iPad 版（与手机版 1.3.4 同源）
 
-基于现有 **Index 1.2.8**（Android / WebView 版）重制的 **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.3.4**（Android / WebView 版）的同一份 `index.html` 构建的 **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -115,11 +115,15 @@ ipad/
 | 文件选择 | `onShowFileChooser` | `UIDocumentPickerViewController` |
 | 横竖屏 | `screenOrientation="portrait"` 锁定 | iPad 四方向全支持 |
 
-前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**。
+前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**：Android 走 `window.AndroidChat` 同步接口，iOS 走 `WKScriptMessageHandler`（`cmd` + `args`）。
+
+Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile`。
+
+其中 `saveFile` 是 1.3.4 新增：把 Base64 落盘到 App 沙盒的 `Documents/Index/`，然后弹系统分享面板，可直接「存储图像」到相册或「存储到文件」。`openFile` / `shareFile` 复用最后一次保存的文件。
 
 ---
 
-## 四、功能清单（与 1.2.8 一致）
+## 四、功能清单（与手机版 1.3.4 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
@@ -133,6 +137,12 @@ ipad/
 - Authenticator 锁（每次打开 / 1·3·5·8·12·24 小时）
 - 深浅色主题
 - 存储与缓存管理
+- 创作工作台：图像生成与编辑、docx/xlsx/pptx/pdf/md/txt/csv/html 生成与解析、图片旋转裁剪调色水印、离线 ZIP 打包
+- 思考过程：回答上方「正在深度思考 → 已深度思考」可折叠，逐条记忆展开状态
+- 工具调用：内置 7 个本地工具（时间、计算、列附件、读附件、二维码、图片网格、图片编辑），模型发起调用后本机真实执行并回填结果，最多 3 轮
+- 对话内改图：模型先出百分比网格定位，再按坐标打码/裁剪，结果图显示在回答里，点图保存
+- 密钥隐藏：查看密钥、改间隔、重生成、关验证都要先过动态码，上锁时 DOM 里不留二维码与密钥
+- 生成中切走不打断：会话列表标「生成中」，切回自动补齐内容
 
 **iPad 版新增：**
 

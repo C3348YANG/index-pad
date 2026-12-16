@@ -44,21 +44,15 @@ body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
   font-size:15px;line-height:1.65;
   height:100dvh;overflow:hidden;
-  -webkit-font-smoothing:antialiased;
   overscroll-behavior:none;
-}
-/* 应用外壳：竖屏单列；横屏（iPad）双栏 */
-.app{
-  display:flex;flex-direction:column;
-  height:100dvh;height:var(--app-h,100dvh);
-  overflow:hidden;
-}
-.app-main{
-  display:flex;flex-direction:column;flex:1 1 auto;
-  min-height:0;min-width:0;height:100%;
+  -webkit-font-smoothing:antialiased;
 }
 button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer;}
 input,textarea{font-family:inherit;font-size:inherit;color:inherit;}
+
+/* 应用外壳：竖屏单列；iPad 横屏双栏（左侧栏 + 右主区） */
+.app{display:flex;flex-direction:column;height:100dvh;height:var(--app-h,100dvh);overflow:hidden;}
+.app-main{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;height:100%;}
 
 /* ---------------- 顶栏 ---------------- */
 .topbar{
@@ -147,6 +141,31 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   background:rgba(127,127,127,.09);border-left:2px solid var(--text-faint);
   color:var(--text-faint);font-size:12.5px;line-height:1.6;white-space:pre-wrap;
 }
+.trace{display:flex;flex-direction:column;margin:0 0 6px;}
+.trace:empty{display:none;}
+.t-item{display:flex;align-items:center;gap:7px;padding:5px 8px;margin:0 -8px;border-radius:8px;
+  font-size:12px;color:var(--text-faint);cursor:pointer;user-select:none;transition:background .15s;}
+.t-item:active{background:rgba(127,127,127,.1);}
+.t-item .t-ic{width:13px;height:13px;flex:0 0 auto;opacity:.85;}
+.t-item .t-t{flex:0 0 auto;}
+.t-item .t-arg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-dim);opacity:.85;}
+.t-item .t-ms{flex:0 0 auto;font-size:11px;opacity:.55;font-variant-numeric:tabular-nums;}
+.t-item .t-chev{flex:0 0 auto;width:12px;height:12px;opacity:.5;transition:transform .18s;}
+.t-item.open .t-chev{transform:rotate(90deg);}
+.t-item.t-run .t-ic{color:var(--text-dim);}
+.t-item.t-run.bad .t-t,.t-item.t-run.bad .t-ic{color:#f87171;}
+.t-item.t-think.busy .t-ic{animation:spin 2.4s linear infinite;}
+.t-body{margin:1px 0 7px;padding:9px 11px;border-radius:9px;background:rgba(127,127,127,.08);
+  border-left:2px solid var(--text-faint);}
+.t-body[hidden]{display:none!important;}
+.t-body pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:inherit;
+  font-size:12px;line-height:1.68;color:var(--text-faint);}
+.t-body pre.mono{font-family:Consolas,"SFMono-Regular",monospace;font-size:11.5px;color:var(--text-dim);}
+.t-body pre + pre{margin-top:7px;}
+.t-shot{margin-bottom:9px;}
+.t-shot img{width:auto;max-width:100%;max-height:300px;border-radius:9px;background:#fff;padding:6px;display:block;cursor:zoom-in;}
+.t-item.t-toolrun.busy .t-ic{animation:spin 1.6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
 .msg-actions{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;}
 .msg-actions button{
   font-size:11.5px;color:var(--text-faint);padding:3px 9px;border-radius:7px;
@@ -174,12 +193,39 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .sel-actions button[disabled]{opacity:.4;}
 
 /* 抽屉底部：应用运行时长 */
-.drawer-foot{
-  display:flex;align-items:center;gap:10px;
+/* ---------------- iPad 侧栏：品牌、搜索、分组、底部信息 ---------------- */
+.side-brand{display:flex;align-items:center;gap:9px;min-width:0;}
+.side-brand b{font-size:15.5px;font-weight:650;letter-spacing:.2px;}
+.side-logo{
+  width:26px;height:26px;border-radius:8px;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 10px rgba(79,124,255,.3);
+}
+.side-logo svg{width:17px;height:17px;fill:#fff;stroke:none;}
+/* 侧栏搜索框 */
+.side-search{
+  position:relative;display:flex;align-items:center;gap:8px;
+  margin:10px 12px 4px;padding:0 11px;height:38px;
+  background:var(--bg);border:1px solid var(--line);border-radius:11px;
+  transition:border-color .16s,box-shadow .16s;
+}
+.side-search:focus-within{border-color:rgba(79,124,255,.55);box-shadow:0 0 0 3px rgba(79,124,255,.1);}
+.side-search svg{width:15px;height:15px;flex:0 0 auto;stroke:var(--text-faint);fill:none;stroke-width:1.9;stroke-linecap:round;}
+.side-search input{
+  flex:1;min-width:0;background:none;border:none;outline:none;
+  font-size:13px;color:var(--text);padding:0;height:100%;
+}
+.side-search input::placeholder{color:var(--text-faint);}
+.side-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;}
+/* 会话分组标题 */
+.sess-group{padding:13px 6px 4px;font-size:11px;color:var(--text-faint);letter-spacing:.5px;font-weight:500;}
+.drawer-body .sess-group:first-child{padding-top:8px;}
+.sess-empty{padding:30px 10px;text-align:center;font-size:12.5px;color:var(--text-faint);line-height:1.9;}
+.drawer-foot{display:flex;align-items:center;gap:10px;
   padding:10px 14px calc(10px + var(--safe-b));
   border-top:1px solid var(--line);font-size:11.5px;color:var(--text-faint);
-  font-variant-numeric:tabular-nums;
-}
+  font-variant-numeric:tabular-nums;}
 .foot-avatar{
   width:30px;height:30px;border-radius:50%;flex:0 0 auto;
   background:linear-gradient(135deg,var(--brand),var(--brand-2));
@@ -189,6 +235,8 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .foot-meta{display:flex;flex-direction:column;line-height:1.35;min-width:0;gap:1px;}
 .foot-meta b{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .foot-meta span{font-size:10.5px;color:var(--text-faint);}
+.new-chat-btn .nc-plus{font-size:15px;line-height:1;margin-top:-1px;}
+
 
 .cursor{display:inline-block;width:7px;height:15px;background:var(--brand);border-radius:2px;
   vertical-align:-2px;margin-left:2px;animation:blink 1s steps(2,start) infinite;}
@@ -353,52 +401,24 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   display:flex;flex-direction:column;padding-top:var(--safe-t);
 }
 .drawer.show{transform:none;}
-.drawer-head{padding:16px 16px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;}
-.side-brand{display:flex;align-items:center;gap:9px;min-width:0;}
-.side-brand b{font-size:15.5px;font-weight:650;letter-spacing:.2px;}
-.side-logo{
-  width:26px;height:26px;border-radius:8px;flex:0 0 auto;
-  background:linear-gradient(135deg,var(--brand),var(--brand-2));
-  display:flex;align-items:center;justify-content:center;
-  box-shadow:0 3px 10px rgba(79,124,255,.3);
-}
-.side-logo svg{width:17px;height:17px;fill:#fff;stroke:none;}
-/* 侧栏搜索框 */
-.side-search{
-  position:relative;display:flex;align-items:center;gap:8px;
-  margin:10px 12px 4px;padding:0 11px;height:38px;
-  background:var(--bg);border:1px solid var(--line);border-radius:11px;
-  transition:border-color .16s,box-shadow .16s;
-}
-.side-search:focus-within{border-color:rgba(79,124,255,.55);box-shadow:0 0 0 3px rgba(79,124,255,.1);}
-.side-search svg{width:15px;height:15px;flex:0 0 auto;stroke:var(--text-faint);fill:none;stroke-width:1.9;stroke-linecap:round;}
-.side-search input{
-  flex:1;min-width:0;background:none;border:none;outline:none;
-  font-size:13px;color:var(--text);padding:0;height:100%;
-}
-.side-search input::placeholder{color:var(--text-faint);}
-.side-search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;}
-/* 会话分组标题 */
-.sess-group{padding:13px 6px 4px;font-size:11px;color:var(--text-faint);letter-spacing:.5px;font-weight:500;}
-.drawer-body .sess-group:first-child{padding-top:8px;}
-.sess-empty{padding:30px 10px;text-align:center;font-size:12.5px;color:var(--text-faint);line-height:1.9;}
+.drawer-head{padding:16px 16px 12px;display:flex;align-items:center;justify-content:space-between;}
+.drawer-head b{font-size:14px;font-weight:650;}
 .drawer-body{flex:1;overflow-y:auto;padding:4px 10px 16px;}
 .sess-item{
-  display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;
-  font-size:13.5px;color:var(--text-dim);margin-bottom:1px;transition:background .13s,color .13s;
+  display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:11px;
+  font-size:13.5px;color:var(--text-dim);margin-bottom:2px;transition:.13s;
 }
-@media (hover:hover){.sess-item:hover{background:rgba(127,127,127,.1);color:var(--text);}}
 .sess-item:active{background:var(--bg-elev);}
 .sess-item.active{background:rgba(79,124,255,.14);color:var(--text);}
 .sess-item .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sess-item .del{color:var(--text-faint);font-size:16px;padding:0 4px;line-height:1;}
+.sess-item .sess-busy{flex:0 0 auto;font-size:10.5px;color:var(--accent,#4f7cff);opacity:.9;
+  border:1px solid currentColor;border-radius:6px;padding:1px 4px;margin-right:2px;}
 .new-chat-btn{
-  margin:6px 12px 2px;padding:10px;border-radius:11px;
-  display:flex;align-items:center;justify-content:center;gap:3px;
+  margin:8px 10px 4px;padding:11px;border-radius:12px;text-align:center;
   background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
-  font-size:13.5px;font-weight:600;box-shadow:0 4px 14px rgba(79,124,255,.26);
+  font-size:13.5px;font-weight:600;box-shadow:0 4px 14px rgba(79,124,255,.28);
 }
-.new-chat-btn .nc-plus{font-size:15px;line-height:1;margin-top:-1px;}
 .new-chat-btn:active{transform:scale(.98);}
 
 .sheet{
@@ -497,6 +517,17 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .cache-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-dim);}
 .cache-row b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;font-family:Consolas,monospace;font-size:12.5px;}
 .cache-tip{font-size:11px;color:var(--text-faint);line-height:1.6;}
+.sec-gate{display:flex;flex-direction:column;gap:9px;align-items:center;text-align:center;padding:16px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg-soft);}
+.sec-gate[hidden]{display:none!important;}
+.sec-gate .ic{width:26px;height:26px;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.9;}
+.sec-gate .t{font-size:13.5px;color:var(--text);font-weight:600;}
+.sec-gate .tip{font-size:12px;color:var(--text-dim);line-height:1.65;}
+.sec-gate .warn{font-size:11px;color:var(--text-faint);line-height:1.65;margin-top:2px;}
+.gate-row{display:flex;gap:8px;width:100%;margin-top:3px;}
+.gate-code{flex:1 1 auto;min-width:0;height:42px;border-radius:11px;border:1px solid var(--line);background:var(--bg-elev);color:var(--text);font-family:Consolas,monospace;font-size:18px;letter-spacing:6px;text-align:center;outline:none;padding:0 10px;}
+.gate-code:focus{border-color:rgba(79,124,255,.6);}
+.gate-go{width:auto;flex:0 0 auto;height:42px;padding:0 18px;border-radius:11px;font-size:13.5px;}
+.switch input:disabled+i{opacity:.5;}
 .btn-clear{
   width:100%;padding:11px;border-radius:12px;font-size:13.5px;color:#f87171;
   border:1px solid rgba(248,113,113,.35);transition:.15s;
@@ -528,10 +559,72 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   .composer{padding:10px 20px 16px;}
   .msg.bot .bubble{max-width:100%;}
 }
+/* ---------------- 创作工作台 ---------------- */
+.tools [hidden]{display:none!important;}
+.tools .icon-btn{flex:0 0 auto;}
+.tools{
+  position:fixed;inset:0;z-index:80;background:var(--bg);
+  display:flex;flex-direction:column;
+  transform:translateY(102%);transition:transform .26s cubic-bezier(.4,0,.2,1);
+}
+.tools.show{transform:none;}
+.tools-head{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  padding:calc(var(--safe-t) + 12px) 14px 10px;border-bottom:1px solid var(--line);
+}
+.tools-head b{font-size:16px;font-weight:650;}
+.tools-head .tools-actions{display:flex;gap:2px;}
+.tools-tabs{display:flex;gap:5px;padding:10px 14px 4px;}
+.tools-tabs .ttab{
+  flex:1;padding:9px;border-radius:11px;font-size:13.5px;color:var(--text-dim);
+  background:var(--bg-soft);border:1px solid var(--line);transition:.15s;
+}
+.tools-tabs .ttab.on{
+  color:#fff;font-weight:600;border-color:transparent;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+}
+.tools-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 14px calc(26px + var(--safe-b));}
+.tpane{display:flex;flex-direction:column;gap:13px;max-width:720px;margin:0 auto;}
+.tpane[hidden]{display:none;}
+.seg{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--bg-soft);border:1px solid var(--line);}
+.seg button{flex:1;padding:9px;border-radius:9px;font-size:13px;color:var(--text-dim);}
+.seg button.on{background:rgba(79,124,255,.18);color:var(--text);font-weight:600;}
+.tools .field textarea{min-height:96px;background:var(--bg-soft);}
+.tools .field label .tip{max-width:56%;}
+.tools .field input[type=text],.tools .field input[type=password],.tools .field select{background:var(--bg-soft);}
+.img-edit-source{display:flex;align-items:center;gap:12px;}
+.img-thumb{width:78px;height:78px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--bg-soft);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+.img-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.img-thumb:empty::after{content:"参考图";font-size:11px;color:var(--text-faint);}
+.img-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
+.img-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg-soft);}
+.img-card img{width:100%;display:block;background:#000;aspect-ratio:1/1;object-fit:cover;}
+.img-card-bar{display:flex;gap:6px;padding:7px;}
+.img-card-bar button{flex:1;padding:7px 4px;border-radius:9px;font-size:12px;color:var(--text-dim);border:1px solid var(--line);}
+.img-card-bar button:active{background:var(--bg-elev);color:var(--text);}
+.cfg-box{display:flex;flex-direction:column;gap:11px;padding:12px;border-radius:14px;background:var(--bg-soft);border:1px solid var(--line);}
+.cfg-box[hidden]{display:none;}
+.cfg-box .field label{font-size:12px;}
+.range-row{display:flex;align-items:center;gap:10px;}
+.range-row input[type=range]{flex:1;accent-color:var(--brand);height:22px;}
+.range-row b{font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums;min-width:34px;text-align:right;font-weight:500;}
+#imgEditCanvas{max-width:100%;border-radius:12px;border:1px solid var(--line);background:#000;display:block;margin:0 auto;}
+.img-op-row{display:flex;flex-wrap:wrap;gap:7px;}
+.img-op-row button{padding:8px 12px;border-radius:10px;font-size:12.5px;color:var(--text-dim);border:1px solid var(--line);background:var(--bg-soft);}
+.img-op-row button:active{background:var(--bg-elev);color:var(--text);}
+.saved-box{font-size:12px;color:var(--text-dim);line-height:1.7;word-break:break-all;}
+.saved-box .preset-row{margin-top:6px;}
+@media (min-width:720px){
+  #thread{padding:24px 24px 28px;}
+  .composer{padding:10px 20px 16px;}
+  .msg.bot .bubble{max-width:100%;}
+}
 
 /* ================= iPad 横屏：DeepSeek 式双栏 ================= */
 @media (min-width:700px) and (orientation:landscape){
   .app{flex-direction:row;}
+  /* 侧栏在 DOM 里位于主区之后，横屏时靠 order 提到左侧 */
+  .drawer{order:-1;}
 
   /* 侧栏常驻左列 */
   .drawer{
@@ -577,33 +670,6 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 <body>
 <div class="app" id="app">
 
-<aside class="drawer" id="drawer">
-  <div class="drawer-head">
-    <div class="side-brand">
-      <span class="side-logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="3" rx="1.5"/><rect x="3" y="10.5" width="13" height="3" rx="1.5"/><rect x="3" y="15.5" width="8.5" height="3" rx="1.5"/></svg>
-      </span>
-      <b>Index</b>
-    </div>
-    <button class="icon-btn side-close" id="btnCloseDrawer" aria-label="关闭">
-      <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-    </button>
-  </div>
-  <button class="new-chat-btn" id="btnNewChat"><span class="nc-plus">＋</span>新对话</button>
-  <div class="side-search">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.7-3.7"/></svg>
-    <input id="sessSearch" type="search" placeholder="搜索对话内容…" autocomplete="off" spellcheck="false">
-  </div>
-  <div class="drawer-body" id="sessList"></div>
-  <div class="drawer-foot" id="appUptime">
-    <div class="foot-avatar">I</div>
-    <div class="foot-meta">
-      <b id="footModel">未配置</b>
-      <span id="footUptime">已运行 00:00:00</span>
-    </div>
-  </div>
-</aside>
-
 <div class="app-main">
 <header class="topbar">
   <button class="icon-btn" id="btnMenu" aria-label="会话列表">
@@ -614,6 +680,9 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
       <span id="modelLabel">本地 · 未配置<i class="arrow"></i></span>
     </button>
   </div>
+  <button class="icon-btn" id="btnTools" aria-label="创作工作台">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+  </button>
   <button class="icon-btn" id="btnTheme" aria-label="切换主题">
     <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
   </button>
@@ -641,10 +710,35 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 </div>
 
 </div><!-- /app-main -->
-</div><!-- /app -->
 
-<!-- 遮罩 -->
+<!-- 会话抽屉 -->
 <div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="side-brand">
+      <span class="side-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="3" rx="1.5"/><rect x="3" y="10.5" width="13" height="3" rx="1.5"/><rect x="3" y="15.5" width="8.5" height="3" rx="1.5"/></svg>
+      </span>
+      <b>Index</b>
+    </div>
+    <button class="icon-btn side-close" id="btnCloseDrawer" aria-label="关闭">
+      <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <button class="new-chat-btn" id="btnNewChat"><span class="nc-plus">＋</span>新对话</button>
+  <div class="side-search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.7-3.7"/></svg>
+    <input id="sessSearch" type="search" placeholder="搜索对话内容…" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="drawer-body" id="sessList"></div>
+  <div class="drawer-foot" id="appUptime">
+    <div class="foot-avatar">I</div>
+    <div class="foot-meta">
+      <b id="footModel">未配置</b>
+      <span id="footUptime">已运行 00:00:00</span>
+    </div>
+  </div>
+</aside>
 
 <!-- 模型选择器 -->
 <div class="sheet" id="picker">
@@ -685,6 +779,11 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
         <div class="pane" id="paneProv">
           <div id="provList"></div>
           <button class="btn-ghost" id="btnAddProv">＋ 添加模型配置</button>
+          <div class="row-line" style="margin-top:8px">
+            <span>允许模型调用本地工具</span>
+            <label class="switch"><input type="checkbox" id="toolsEnabled"><i></i></label>
+          </div>
+          <div class="cache-tip">开启后请求会带上 5 个工具：当前时间、数学计算、列出附件、读取附件、生成二维码。接口不支持时会自动去掉 tools 重试一次。</div>
         </div>
 
         <!-- 第 2 页：安全验证 -->
@@ -692,6 +791,17 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
           <div class="row-line">
             <span>打开时验证身份</span>
             <label class="switch"><input type="checkbox" id="lockEnabled"><i></i></label>
+          </div>
+          <div class="sec-gate" id="secGate" hidden>
+            <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="9.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
+            <div class="t">密钥已隐藏</div>
+            <div class="tip">查看密钥或修改验证设置，需要先输入 Authenticator 里当前的 6 位动态码。</div>
+            <div class="gate-row">
+              <input type="text" id="secGateCode" class="gate-code" inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="off">
+              <button class="btn-ghost gate-go" id="secGateGo">解锁</button>
+            </div>
+            <div class="status-line" id="secGateStatus"></div>
+            <div class="warn">动态码不对通常是手机时间不准。若 Authenticator 已丢失，只能卸载重装 App，聊天记录会一并清除。</div>
           </div>
           <div id="lockSetup" style="display:none;flex-direction:column;gap:12px;">
             <div class="field">
@@ -789,6 +899,217 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 
 <div class="toast" id="toast"></div>
 
+<!-- ================= 创作工作台 ================= -->
+<div class="tools" id="tools">
+  <div class="tools-head">
+    <b>创作工作台</b>
+    <div class="tools-actions">
+      <button class="icon-btn" id="toolsClose" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="tools-tabs">
+    <button class="ttab on" data-ttab="image">图像</button>
+    <button class="ttab" data-ttab="file">文件</button>
+  </div>
+
+  <div class="tools-body">
+    <!-- ---------- 图像 ---------- -->
+    <div class="tpane" id="tpaneImage">
+      <div class="seg" id="imgSeg">
+        <button data-seg="gen" class="on">文生图</button>
+        <button data-seg="edit">图生图 / 编辑</button>
+      </div>
+
+      <div class="img-edit-source" id="imgEditSource" hidden>
+        <div class="img-thumb" id="editThumb"></div>
+        <button class="btn-ghost" id="editPick" style="flex:1">选择参考图</button>
+      </div>
+
+      <div class="field">
+        <label>提示词 <span class="tip">描述越具体越好</span></label>
+        <textarea id="imgPrompt" placeholder="例如：赛博朋克风格的城市夜景，霓虹灯，雨夜反光，电影感"></textarea>
+      </div>
+
+      <div class="field">
+        <label>尺寸</label>
+        <div class="preset-row" id="imgSizes"></div>
+      </div>
+      <div class="field">
+        <label>数量</label>
+        <div class="preset-row" id="imgCount"></div>
+      </div>
+
+      <button class="btn-primary" id="imgGo">生成图片</button>
+      <div class="status-line" id="imgStatus"></div>
+      <div class="img-results" id="imgResults"></div>
+
+      <button class="btn-ghost" id="imgCfgToggle">图像接口设置</button>
+      <div class="cfg-box" id="imgCfgBox" hidden>
+        <div class="field">
+          <label>接口地址 <span class="tip">以 /v1 结尾</span></label>
+          <input type="text" id="cfgBase" placeholder="https://api.openai.com/v1" autocapitalize="off" spellcheck="false">
+          <div class="preset-row" id="imgCfgPresets">
+            <button type="button" data-preset="0">OpenAI 官方</button>
+            <button type="button" data-preset="1">中转 / 兼容</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>API Key</label>
+          <input type="password" id="cfgKey" placeholder="sk-..." autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>模型名称</label>
+          <input type="text" id="cfgModel" placeholder="gpt-image-1" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>文生图路径</label>
+          <input type="text" id="cfgGen" placeholder="/images/generations" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>图生图路径</label>
+          <input type="text" id="cfgEdit" placeholder="/images/edits" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>参考图字段名 <span class="tip">多数中转用 image</span></label>
+          <input type="text" id="cfgField" placeholder="image" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="row-line">
+          <span>要求返回 base64</span>
+          <label class="switch"><input type="checkbox" id="cfgB64" checked><i></i></label>
+        </div>
+        <div class="status-line" id="imgCfgStatus"></div>
+        <button class="btn-primary" id="imgCfgSave">保存接口设置</button>
+      </div>
+    </div>
+
+    <!-- ---------- 文件 ---------- -->
+    <div class="tpane" id="tpaneFile" hidden>
+      <div class="seg" id="fileSeg">
+        <button data-seg="new" class="on">新建文件</button>
+        <button data-seg="open">编辑已有</button>
+      </div>
+
+      <div id="fileNewPane" style="display:flex;flex-direction:column;gap:13px">
+        <div class="field">
+          <label>文件类型</label>
+          <div class="preset-row" id="fileTypes"></div>
+        </div>
+        <div class="field">
+          <label>文件名</label>
+          <input type="text" id="fileName" placeholder="Index" autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>标题 <span class="tip">可选</span></label>
+          <input type="text" id="fileTitle" placeholder="文档标题">
+        </div>
+        <div class="field">
+          <label>内容 <span class="tip" id="fileContentTip"></span></label>
+          <textarea id="fileContent" rows="8" placeholder="在这里写内容…"></textarea>
+        </div>
+        <button class="btn-primary" id="fileMake">生成并保存</button>
+        <div class="saved-box" id="fileSaved"></div>
+      </div>
+
+      <div id="fileOpenPane" hidden style="display:flex;flex-direction:column;gap:13px">
+        <button class="btn-ghost" id="filePick">选择文件…</button>
+        <div class="status-line" id="fileOpenStatus"></div>
+
+        <div id="fileEditor" hidden style="display:flex;flex-direction:column;gap:13px">
+          <div class="field">
+            <label>文件名 <span class="tip">不带扩展名</span></label>
+            <input type="text" id="fileEditName" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label>内容 <span class="tip" id="fileEditTip"></span></label>
+            <textarea id="fileEditContent" rows="10"></textarea>
+          </div>
+          <button class="btn-primary" id="fileSaveAs">另存为新文件</button>
+        </div>
+
+        <div id="imgEditPane" hidden style="display:flex;flex-direction:column;gap:12px">
+          <button class="btn-ghost" id="toolsBack">返回 / 重新选择</button>
+          <canvas id="imgEditCanvas"></canvas>
+
+          <div class="field">
+            <label>裁剪比例</label>
+            <div class="preset-row" id="imgRatioRow">
+              <button type="button" data-ratio="free" class="on">原图</button>
+              <button type="button" data-ratio="1:1">1:1</button>
+              <button type="button" data-ratio="4:3">4:3</button>
+              <button type="button" data-ratio="3:4">3:4</button>
+              <button type="button" data-ratio="16:9">16:9</button>
+              <button type="button" data-ratio="9:16">9:16</button>
+            </div>
+          </div>
+
+          <div class="img-op-row">
+            <button type="button" id="imgOp_rotL">左转 90°</button>
+            <button type="button" id="imgOp_rotR">右转 90°</button>
+            <button type="button" id="imgOp_flipH">水平翻转</button>
+            <button type="button" id="imgOp_flipV">垂直翻转</button>
+            <button type="button" id="imgOp_reset">重置</button>
+          </div>
+
+          <div class="field">
+            <label>亮度</label>
+            <div class="range-row"><input type="range" id="img_brightness" min="-60" max="60" value="0"><b id="img_brightness_v">0</b></div>
+          </div>
+          <div class="field">
+            <label>对比度</label>
+            <div class="range-row"><input type="range" id="img_contrast" min="-60" max="60" value="0"><b id="img_contrast_v">0</b></div>
+          </div>
+          <div class="field">
+            <label>饱和度</label>
+            <div class="range-row"><input type="range" id="img_saturate" min="-60" max="60" value="0"><b id="img_saturate_v">0</b></div>
+          </div>
+
+          <div class="field">
+            <label>文字水印 <span class="tip">可换行</span></label>
+            <input type="text" id="imgText" placeholder="输入要叠加的文字">
+          </div>
+          <div class="field">
+            <label>文字位置</label>
+            <select id="imgTextPos">
+              <option value="bottom">底部居中</option>
+              <option value="center">居中</option>
+              <option value="top">顶部居中</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>文字颜色 / 字号</label>
+            <div class="img-edit-source">
+              <input type="color" id="imgTextColor" value="#ffffff" style="width:56px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg-soft)">
+              <div class="range-row" style="flex:1"><input type="range" id="imgTextSize" min="2" max="14" value="5"><b id="imgTextSize_v">5%</b></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>文件名 <span class="tip">保存到 下载/Index</span></label>
+            <input type="text" id="imgEditName" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label>保存格式</label>
+            <select id="imgSaveFmt">
+              <option value="png">PNG</option>
+              <option value="jpg">JPG</option>
+            </select>
+          </div>
+          <button class="btn-primary" id="imgSave">保存图片</button>
+          <div class="status-line" id="imgEditStatus"></div>
+          <div class="saved-box" id="imgSavedBox"></div>
+        </div>
+      </div>
+
+      <div class="status-line" id="fileStatus"></div>
+    </div>
+  </div>
+
+  <input type="file" id="toolFilePicker" style="display:none">
+</div>
+
 <script src="katex/katex.min.js"></script>
 <script>/*! qrcode-generator v1.4.4 | MIT | 离线生成二维码 */
 /**
@@ -818,6 +1139,8 @@ const S = {
   sessions: [],
   currentId: null,
   streaming: false,
+  streamSid: null,                      // 正在生成回答的会话 id（切走不中断）
+  streams: 0,                           // 活跃流数量，用于保活计数
   reqId: null,
   server: { configured:false, model:"", base_url:"" },
   stickBottom: true,
@@ -831,7 +1154,13 @@ let pending = [];        // 待发送附件（当前对话）
 let pendingBusy = 0;     // 正在处理的附件数
 const pendingMap = new Map();   // 其他对话里尚未发出的附件：切走时暂存、切回时还原
 
-/* ================= 原生桥抽象（Android 同步接口 / iOS messageHandler） ================= */
+const $ = id => document.getElementById(id);
+const scroller = $("scroller");
+const thread = $("thread");
+const input = $("input");
+const sendBtn = $("sendBtn");
+
+/* ================= 原生桥抽象：Android 同步接口 / iOS 消息通道 ================= */
 function iosHandler(){
   try{
     return (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.index) || null;
@@ -849,8 +1178,9 @@ function nativeCall(name, args){
     const h = iosHandler();
     if(h){ h.postMessage({ cmd: name, args: args || [] }); }
   }catch(e){ console.warn("[native]", name, e); }
+  return undefined;
 }
-/* 读取原生同步值（iOS 端通过注入 window.__iosXxx 提供） */
+/* 读取原生同步值（iOS 端由 Swift 注入 window.__iosXxx） */
 function nativeRead(name, fallback){
   try{
     if(window.AndroidChat && typeof window.AndroidChat[name] === "function"){
@@ -862,7 +1192,7 @@ function nativeRead(name, fallback){
   if(name === "cacheSize" && typeof window.__iosCacheSize === "string") return window.__iosCacheSize;
   return fallback;
 }
-/* 同步校验（Android 直接返回；iOS 由 Swift 注入 window.__iosTotpCheck） */
+/* 同步校验动态码（Android 直接返回；iOS 由 Swift 注入 window.__iosTotpCheck） */
 function nativeTotpCheck(secret, code){
   try{
     if(window.AndroidChat && typeof window.AndroidChat.totpCheck === "function"){
@@ -877,17 +1207,22 @@ function nativeTotpCheck(secret, code){
 const wideQuery = window.matchMedia("(min-width:700px) and (orientation:landscape)");
 function isWide(){ return wideQuery.matches; }
 
-const $ = id => document.getElementById(id);
-const scroller = $("scroller");
-const thread = $("thread");
-const input = $("input");
-const sendBtn = $("sendBtn");
-
 /* ================= 原生流式桥 ================= */
 const NativeChat = (function(){
   const handlers = new Map();
   let seq = 0;
 
+  window.__nativeTrace = function(id, text, bad){
+    const h = handlers.get(id); if(!h || !h.onTrace) return;
+    try{ h.onTrace({ text: String(text || ""), bad: !!bad }); }catch(e){}
+  };
+  window.__nativeTools = function(id, json){
+    const h = handlers.get(id); if(!h || !h.onTools) return;
+    let calls = [];
+    try{ calls = JSON.parse(json || "[]"); }catch(e){ calls = []; }
+    if(!Array.isArray(calls)) calls = [];
+    try{ h.onTools(calls); }catch(e){}
+  };
   window.__nativeChunk = function(id, delta, reasoning){
     const h = handlers.get(id); if(!h) return;
     if(reasoning && h.onReason) h.onReason(reasoning);
@@ -922,7 +1257,7 @@ const NativeChat = (function(){
   return {
     has: has,
     keepAlive: function(on){
-      nativeCall("keepAlive", [!!on]);
+      nativeCall("keepAlive", [!!on]);{}
     },
     chat: function(payload, h){
       const id = "r" + (++seq) + "_" + Date.now();
@@ -932,7 +1267,8 @@ const NativeChat = (function(){
           onDelta: (h && h.onDelta) || function(){},
           onReason: (h && h.onReason) || function(){},
           onUsage: (h && h.onUsage) || function(){},
-          onUsage: (h && h.onUsage) || function(){},
+          onTrace: (h && h.onTrace) || function(){},
+          onTools: (h && h.onTools) || function(){},
           resolve: resolve, reject: reject,
         });
         try{ nativeCall("chat", [id, JSON.stringify(payload)]); }
@@ -944,7 +1280,7 @@ const NativeChat = (function(){
       if(!id) return;
       const h = handlers.get(id);
       if(h){ handlers.delete(id); h.reject(new Error("已取消")); }
-      nativeCall("cancel", [id]);
+      nativeCall("cancel", [id]);{}
     },
     test: function(base_url, api_key, model){
       const id = "t" + (++seq) + "_" + Date.now();
@@ -1109,8 +1445,8 @@ async function jsTotp(secret, epochSec){
 
 async function verifyOtp(secret, code){
   try{
-    const nativeRes = nativeTotpCheck(secret, code);
-    if(nativeRes !== null) return nativeRes;
+    const native = nativeTotpCheck(secret, code);
+    if(native !== null) return !!native;
   }catch(e){}
   const now = Math.floor(Date.now() / 1000);
   for(let i = -1; i <= 1; i++){
@@ -1121,10 +1457,8 @@ async function verifyOtp(secret, code){
 
 function genSecret(){
   try{
-    if(nativeReady()){
-      const v = String(nativeRead("totpSecret", "") || "");
-      if(v) return v;
-    }
+    const v = String(nativeRead("totpSecret", "") || "");
+    if(v) return v;
   }catch(e){}
   const raw = new Uint8Array(20);
   (window.crypto || window.msCrypto).getRandomValues(raw);
@@ -1412,6 +1746,26 @@ function serializeSessions(){
         if(m.elapsed) base.elapsed = m.elapsed;
         if(m.usage) base.usage = m.usage;
         if(m.superseded) base.superseded = true;
+        if(m.hidden) base.hidden = true;
+        if(Array.isArray(m.tool_calls) && m.tool_calls.length) base.tool_calls = m.tool_calls;
+        if(m.tool_call_id) base.tool_call_id = m.tool_call_id;
+        if(m.name) base.name = m.name;
+        if(m.reasoning) base.reasoning = String(m.reasoning).slice(0, 20000);
+        if(Array.isArray(m.trace) && m.trace.length){
+          base.trace = m.trace.slice(0, 24).map(function(t){
+            if(!t) return null;
+            if(t.k === "think") return { k:"think", v:String(t.v || "").slice(0, 12000), open:!!t.open, auto:(t.auto === false ? false : true) };
+            if(t.k === "run") return { k:"run", n:t.n, d:t.d, ms:t.ms, bad:!!t.bad, open:!!t.open };
+            if(t.k === "tool") return { k:"tool", calls:(t.calls || []).slice(0, 8), open:!!t.open };
+            if(t.k === "toolrun") return {
+              k:"toolrun", name:t.name, brief:t.brief, ok:t.ok, ms:t.ms, open:!!t.open,
+              args:String(t.args || "").slice(0, 800),
+              result:String(t.result || "").slice(0, 4000),
+              image:(typeof t.image === "string" && t.image.length < 12000) ? t.image : ""
+            };
+            return null;
+          }).filter(Boolean);
+        }
         if(!m.attachments || !m.attachments.length) return base;
         base.attachments = m.attachments.map(function(a){
           if(a.kind === "image"){
@@ -1489,7 +1843,6 @@ function ensureSession(){
 }
 
 /* ================= 渲染 ================= */
-/* 会话按时间分组（DeepSeek 风格） */
 const GROUP_ORDER = ["今天", "昨天", "7 天内", "30 天内", "更早"];
 function sessGroupOf(ts){
   const now = new Date();
@@ -1515,6 +1868,7 @@ function sessHaystack(s){
 }
 function renderSessList(){
   const box = $("sessList");
+  if(!box) return;
   box.innerHTML = "";
   const searchEl = $("sessSearch");
   const q = String((searchEl && searchEl.value) || "").trim().toLowerCase();
@@ -1544,7 +1898,9 @@ function renderSessList(){
     arr.forEach(function(s){
       const d = document.createElement("div");
       d.className = "sess-item" + (s.id === S.currentId ? " active" : "");
-      d.innerHTML = `<span class="t">${esc(s.title || "新对话")}</span><span class="del" data-del="${s.id}">×</span>`;
+      d.innerHTML = `<span class="t">${esc(s.title || "新对话")}</span>` +
+        (s.id === S.streamSid ? `<span class="sess-busy" title="正在生成">生成中</span>` : "") +
+        `<span class="del" data-del="${s.id}">×</span>`;
       d.addEventListener("click", function(e){
         if(e.target.dataset.del){ deleteSession(e.target.dataset.del); return; }
         switchSession(s.id);
@@ -1596,6 +1952,151 @@ function statHTML(m){
   }
   return bits.length ? '<span class="msg-stat">' + bits.join(" · ") + "</span>" : "";
 }
+/* ================= 思考过程 / 运行记录（trace） ================= */
+const T_ICON = {
+  think: '<svg class="t-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.2l1.8 5.2 5.2 1.8-5.2 1.8L12 17.2l-1.8-5.2L5 10.2l5.2-1.8z"/></svg>',
+  run:   '<svg class="t-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="4.4"/><path d="M8.2 12.1l2.6 2.6 5-5.2"/></svg>',
+  tool:  '<svg class="t-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M15 4.5l4.5 4.5-2.6 2.6-4.5-4.5z"/><path d="M12.4 7.1L4.8 14.7a2.1 2.1 0 0 0 3 3l7.6-7.6"/></svg>'
+};
+const T_CHEV = '<svg class="t-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+
+/* 统一取出（并按需补一条旧数据的 reasoning） */
+function ensureTrace(m){
+  if(!Array.isArray(m.trace)) m.trace = [];
+  if(!m.trace.some(function(it){ return it && it.k === "think"; }) && m.reasoning){
+    m.trace.unshift({ k:"think", v:m.reasoning });
+  }
+  return m.trace.filter(Boolean);
+}
+
+function msText(ms){
+  if(!ms || ms < 0) return "";
+  return ms < 1000 ? (Math.round(ms) + " ms") : ((ms / 1000).toFixed(1) + " s");
+}
+
+function traceHTML(m){
+  const items = ensureTrace(m);
+  let out = '<div class="trace" data-trace="1">';
+  items.forEach(function(it, i){
+    if(it.k === "think"){
+      const body = String(it.v || "");
+      const open = !!it.open;
+      const busy = !!m.streaming;
+      const title = busy ? (body ? "思考中…" : "正在深度思考") : "已深度思考";
+      out += '<div class="t-item t-think' + (open ? " open" : "") + (busy && !body ? " busy" : "") + '" data-t="' + i + '">' +
+             T_ICON.think + '<span class="t-t">' + title + '</span>' + T_CHEV + '</div>' +
+             '<div class="t-body"' + (open ? "" : " hidden") + '><pre class="think-pre">' + esc(body) + '</pre></div>';
+    } else if(it.k === "run"){
+      out += '<div class="t-item t-run' + (it.bad ? " bad" : "") + '" data-t="' + i + '">' +
+             T_ICON.run + '<span class="t-t">' + (it.bad ? "运行失败" : "已运行") + '</span>' +
+             '<span class="t-arg">' + esc(it.n || "") + '</span>' +
+             (it.ms ? '<span class="t-ms">' + msText(it.ms) + '</span>' : "") +
+             (it.d ? T_CHEV : "") + '</div>' +
+             (it.d ? '<div class="t-body"' + (it.open ? "" : " hidden") + '><pre class="mono">' + esc(it.d) + '</pre></div>' : "");
+    } else if(it.k === "toolrun"){
+      const running = !!it.running;
+      const detail = !!(it.args || it.result || it.image);
+      out += '<div class="t-item t-toolrun' + (it.ok === false ? " bad" : "") + (running ? " busy open" : "") + '" data-t="' + i + '">' +
+             T_ICON.tool +
+             '<span class="t-t">' + (running ? "正在运行" : (it.ok === false ? "运行失败" : "已运行")) + '</span>' +
+             '<span class="t-arg">' + esc(it.brief || it.name || "") + '</span>' +
+             (!running && it.ms ? '<span class="t-ms">' + msText(it.ms) + '</span>' : "") +
+             (detail ? T_CHEV : "") + '</div>' +
+             (detail ?
+               '<div class="t-body"' + ((it.open || running) ? "" : " hidden") + '>' +
+                 (it.image ? '<div class="t-shot"><img src="' + it.image + '" alt="图片" title="点击保存到相册"></div>' : "") +
+                 (it.args ? '<pre class="mono">参数 ' + esc(it.args) + '</pre>' : "") +
+                 (it.result ? '<pre class="mono">结果 ' + esc(it.result) + '</pre>' : "") +
+               '</div>' : "");
+    } else if(it.k === "tool"){
+      const calls = Array.isArray(it.calls) ? it.calls : [];
+      const txt = calls.length
+        ? calls.map(function(c){ return "· " + (c.name || "工具") + (c.args ? "\n" + c.args : ""); }).join("\n\n")
+        : "接口返回了工具调用，但没有可读参数。";
+      out += '<div class="t-item t-tool" data-t="' + i + '">' +
+             T_ICON.tool + '<span class="t-t">已调用 ' + calls.length + ' 次工具</span>' +
+             '<span class="t-arg">App 不执行，仅展示</span>' + T_CHEV + '</div>' +
+             '<div class="t-body"' + (it.open ? "" : " hidden") + '><pre class="mono">' + esc(txt) + '</pre></div>';
+    }
+  });
+  out += '</div>';
+  return out;
+}
+
+/* 追加一条运行记录；若该消息正在显示，立即重绘 trace 区域 */
+function pushTrace(m, item){
+  if(!m) return;
+  if(!Array.isArray(m.trace)) m.trace = [];
+  if(m.trace.length > 24) m.trace.splice(0, m.trace.length - 24);
+  m.trace.push(item);
+  refreshTrace(m);
+}
+
+/* 重绘某条消息的 trace（工具状态从"正在运行"变成"已运行"时用） */
+function refreshTrace(m){
+  if(!m) return;
+  const node = thread.querySelector('.msg[data-mid="' + m.mid + '"] .trace');
+  if(node) node.outerHTML = traceHTML(m);
+}
+
+/* 把已接收的推理全文同步进数据（便于存储与重绘） */
+function syncThink(m){
+  if(!m.reasoning) return;
+  const list = ensureTrace(m);
+  const t = list.find(function(it){ return it.k === "think"; });
+  if(t) t.v = m.reasoning;
+}
+
+/* 收尾：把自动展开的思考条折叠起来；用户手动展开过的保持展开。
+   真正的 DOM 重绘由紧随其后的 renderThread 完成。 */
+function sealTrace(m){
+  if(!Array.isArray(m.trace)) return;
+  m.trace.forEach(function(it){
+    if(it && it.k === "think" && it.auto !== false) it.open = false;
+  });
+}
+
+/* 点击工具结果图 → 保存到相册 */
+document.addEventListener("click", function(e){
+  const img = e.target.closest ? e.target.closest(".t-shot img") : null;
+  if(!img) return;
+  e.stopPropagation();
+  const src = img.getAttribute("src") || "";
+  if(src.indexOf("data:") !== 0) return;
+  const mime = (src.match(/^data:([^;]+);/) || [])[1] || "image/jpeg";
+  const b64 = src.split(",")[1] || "";
+  const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+  const ext = EXT[mime] || "jpg";
+  const save = window.IDX && window.IDX.tools && window.IDX.tools.saveFile;
+  if(!save){ toast("保存组件未就绪，请重开 App 再试"); return; }
+  let r;
+  try{ r = save("Index_" + Date.now() + "." + ext, mime, b64); }
+  catch(e){ r = { ok: false, error: (e && e.message) || "保存失败" }; }
+  toast(r && r.ok === false ? ("保存失败：" + (r.error || "")) : ("已保存到 " + (r.path || "下载/Index")));
+});
+
+/* 点击折叠/展开 */
+document.addEventListener("click", function(e){
+  const item = e.target.closest ? e.target.closest(".t-item") : null;
+  if(!item) return;
+  const msgEl = item.closest(".msg");
+  const body = item.nextElementSibling;
+  if(!msgEl || !body || !body.classList.contains("t-body")) return;
+  const mid = msgEl.dataset.mid;
+  const s = currentSession();
+  if(!s) return;
+  const m = s.messages.find(function(x){ return x.mid === mid; });
+  if(!m) return;
+  const it = ensureTrace(m)[+item.dataset.t];
+  if(!it) return;
+  const willOpen = body.hasAttribute("hidden");
+  it.open = willOpen;
+  if(it.k === "think") it.auto = false;
+  if(willOpen){ body.removeAttribute("hidden"); item.classList.add("open"); }
+  else { body.setAttribute("hidden", ""); item.classList.remove("open"); }
+  persist();
+});
+
 function msgHTML(m, isLast){
   if(!m.mid) m.mid = uid();
   if(m.role==="user"){
@@ -1616,10 +2117,7 @@ function msgHTML(m, isLast){
     const txt = m.content ? `<div class="txt">${esc(m.content)}</div>` : "";
     return `<div class="msg user" data-mid="${m.mid}"><div class="bubble">${extra}${txt}</div></div>`;
   }
-  let inner = "";
-  if(m.reasoning){
-    inner += `<div class="reasoning">${esc(m.reasoning)}</div>`;
-  }
+  let inner = traceHTML(m);
   inner += `<div class="md">${renderMarkdown(m.content || "")}${m.streaming?'<span class="cursor"></span>':''}</div>`;
   let footer = "";
   if(m.streaming){
@@ -1639,7 +2137,8 @@ function msgHTML(m, isLast){
 
 function renderThread(){
   const s = currentSession();
-  if(!s || !s.messages.length){
+  const visible = s ? s.messages.filter(function(m){ return !m.hidden; }) : [];
+  if(!s || !visible.length){
     thread.innerHTML = `<div class="welcome">
       <h2>Index</h2>
       <div class="ver">v${APP_VERSION}</div>
@@ -1647,7 +2146,7 @@ function renderThread(){
     </div>`;
     return;
   }
-  const msgs = s.messages;
+  const msgs = visible;
   thread.innerHTML = msgs.map((m,i)=>msgHTML(m, i===msgs.length-1)).join("");
   // 重绘时只让新消息淡入，历史消息不要重放动画（否则整屏会闪一下）
   const kids = thread.children;
@@ -1704,8 +2203,13 @@ function scrollBottom(force){
   }
 }
 
+/* 当前会话是否正在生成 */
+function busyHere(){ return !!S.streamSid && S.streamSid === S.currentId; }
+/* 是否有任意会话正在生成 */
+function busyAny(){ return !!S.streamSid; }
+
 function updateSendBtn(){
-  if(S.streaming){
+  if(busyHere()){
     sendBtn.classList.add("stop");
     sendBtn.disabled = false;
     sendBtn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
@@ -1845,7 +2349,7 @@ function renderPending(){
 }
 
 $("attachBtn").addEventListener("click", function(){
-  if(S.streaming){ toast("生成中，先停止再添加附件"); return; }
+  if(busyHere()){ toast("生成中，先停止再添加附件"); return; }
   const fp = $("filePicker");
   fp.value = "";
   fp.click();
@@ -1875,10 +2379,517 @@ $("zoom").addEventListener("click", function(){
   $("zoomImg").src = "";
 });
 
+/* ================= 本地工具（function calling） ================= */
+const TOOL_DEFS = [
+  {
+    type: "function",
+    function: {
+      name: "get_time",
+      description: "获取当前日期、时间与星期，可指定时区",
+      parameters: {
+        type: "object",
+        properties: {
+          timezone: { type: "string", description: "IANA 时区名，例如 Asia/Shanghai；不填用手机时区" }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "calc",
+      description: "计算数学表达式，支持 + - * / % ^、括号，以及 sqrt sin cos tan log ln abs round floor ceil exp pi e",
+      parameters: {
+        type: "object",
+        properties: {
+          expression: { type: "string", description: "要计算的表达式，例如 (3+4)*2^3" }
+        },
+        required: ["expression"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "list_attachments",
+      description: "列出本对话中用户发过的所有附件（文件名、类型、大小）",
+      parameters: { type: "object", properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "read_attachment",
+      description: "读取本对话中某个文本附件的内容片段，适合文件较长时分段读",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "文件名，可只写一部分，做模糊匹配" },
+          offset: { type: "integer", description: "从第几个字符开始，默认 0" },
+          limit: { type: "integer", description: "最多返回多少个字符，默认 2000，上限 8000" }
+        },
+        required: ["name"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "qr_code",
+      description: "把一段文本或网址生成二维码图片并展示给用户",
+      parameters: {
+        type: "object",
+        properties: {
+          text: { type: "string", description: "要编码的内容" },
+          size: { type: "integer", description: "图片边长像素，默认 240" }
+        },
+        required: ["text"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "image_grid",
+      description: "给本对话里的图片叠加百分比坐标网格（横轴 x%、纵轴 y%），用来定位要打码或裁剪的区域。返回带网格的参考图",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "图片文件名，可只写一部分；不填用本对话最后一张图" },
+          step: { type: "integer", description: "网格间隔百分比，默认 10" }
+        },
+        required: []
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "edit_image",
+      description: "直接编辑本对话里的图片并把结果图展示给用户，可打码（马赛克/模糊/纯色块）、画标注框、裁剪。所有坐标都是相对整张图的百分比 0-100，而不是像素",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "图片文件名，可只写一部分；不填用本对话最后一张图" },
+          ops: {
+            type: "array",
+            description: "按顺序执行的操作列表",
+            items: {
+              type: "object",
+              properties: {
+                type: { type: "string", description: "mosaic 马赛克 / blur 模糊 / solid 纯色块 / rect 描边标注 / crop 裁剪" },
+                x: { type: "number", description: "左边界，百分比 0-100" },
+                y: { type: "number", description: "上边界，百分比 0-100" },
+                w: { type: "number", description: "宽度，百分比 0-100" },
+                h: { type: "number", description: "高度，百分比 0-100" },
+                level: { type: "number", description: "mosaic 的块大小像素，默认按区域自动算" },
+                radius: { type: "number", description: "blur 的模糊半径像素，默认自动" },
+                color: { type: "string", description: "solid/rect 的颜色，如 #000000、#ff2d55" },
+                width: { type: "number", description: "rect 的线宽像素" }
+              },
+              required: ["type", "x", "y", "w", "h"]
+            }
+          }
+        },
+        required: ["ops"]
+      }
+    }
+  }
+];
+
+/* ---------------- 图片编辑工具：取图、网格、打码 ---------------- */
+function toolImageList(session){
+  const out = [];
+  (session && session.messages || []).forEach(function(m){
+    if(m.hidden) return;
+    (m.attachments || []).forEach(function(a){
+      if(a && a.kind === "image" && !a.expired && a.dataUrl) out.push(a);
+    });
+  });
+  return out;
+}
+
+function pickToolImage(session, key){
+  const list = toolImageList(session);
+  if(!list.length) return null;
+  const k = String(key || "").trim().toLowerCase();
+  if(!k) return list[list.length - 1];
+  return list.find(function(a){ return String(a.name || "").toLowerCase() === k; })
+      || list.find(function(a){ return String(a.name || "").toLowerCase().indexOf(k) >= 0; })
+      || null;
+}
+
+function loadImageEl(src){
+  return new Promise(function(resolve, reject){
+    const im = new Image();
+    im.onload = function(){ resolve(im); };
+    im.onerror = function(){ reject(new Error("图片解码失败")); };
+    im.src = src;
+  });
+}
+
+function baseCanvas(im, maxSide){
+  const sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height;
+  const scale = Math.min(1, maxSide / Math.max(sw, sh));
+  const W = Math.max(1, Math.round(sw * scale)), H = Math.max(1, Math.round(sh * scale));
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  cv.getContext("2d").drawImage(im, 0, 0, W, H);
+  return cv;
+}
+
+function regionPx(r, W, H){
+  const num = function(v, d){ const n = Number(v); return Number.isFinite(n) ? n : d; };
+  const clamp = function(v){ return Math.max(0, Math.min(100, v)); };
+  let x = clamp(num(r && r.x, 0)), y = clamp(num(r && r.y, 0));
+  let w = clamp(num(r && r.w, 0)), h = clamp(num(r && r.h, 0));
+  if(w <= 0 || h <= 0) return null;
+  if(x + w > 100) w = 100 - x;
+  if(y + h > 100) h = 100 - y;
+  if(w <= 0 || h <= 0) return null;
+  return { x: Math.round(W * x / 100), y: Math.round(H * y / 100),
+           w: Math.max(1, Math.round(W * w / 100)), h: Math.max(1, Math.round(H * h / 100)) };
+}
+
+function drawMosaic(ctx, srcCanvas, box, block){
+  const auto = Math.max(6, Math.round(Math.min(box.w, box.h) / 8));
+  const b = Math.max(3, Math.round(block || auto));
+  const sw = Math.max(1, Math.round(box.w / b));
+  const sh = Math.max(1, Math.round(box.h / b));
+  const tmp = document.createElement("canvas");
+  tmp.width = sw; tmp.height = sh;
+  tmp.getContext("2d").drawImage(srcCanvas, box.x, box.y, box.w, box.h, 0, 0, sw, sh);
+  const old = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tmp, 0, 0, sw, sh, box.x, box.y, box.w, box.h);
+  ctx.imageSmoothingEnabled = old;
+}
+
+async function editImageByOps(dataUrl, ops){
+  const im = await loadImageEl(dataUrl);
+  let cv = baseCanvas(im, 1280);
+  let ctx = cv.getContext("2d");
+  let W = cv.width, H = cv.height;
+
+  const list = Array.isArray(ops) ? ops : [];
+  const cropOp = list.find(function(o){ return o && o.type === "crop"; });
+  let cropped = false;
+  if(cropOp){
+    const box = regionPx(cropOp, W, H);
+    if(box && (box.w < W || box.h < H)){
+      const nc = document.createElement("canvas");
+      nc.width = box.w; nc.height = box.h;
+      nc.getContext("2d").drawImage(cv, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+      cv = nc; ctx = nc.getContext("2d"); W = box.w; H = box.h; cropped = true;
+    }
+  }
+
+  let touched = 0;
+  const canFilter = typeof ctx.filter === "string";
+  list.forEach(function(o){
+    if(!o || o.type === "crop") return;
+    const box = regionPx(o, W, H);
+    if(!box) return;
+    if(o.type === "mosaic"){
+      drawMosaic(ctx, cv, box, Number(o.level) || 0);
+      touched++;
+    } else if(o.type === "blur"){
+      const r = Math.min(40, Math.max(2, Number(o.radius) || Math.max(4, Math.round(Math.min(box.w, box.h) / 4))));
+      if(canFilter){
+        ctx.save();
+        ctx.filter = "blur(" + r + "px)";
+        ctx.drawImage(cv, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
+        ctx.restore();
+      } else {
+        drawMosaic(ctx, cv, box, Math.max(4, Math.round(r * 1.5)));
+      }
+      touched++;
+    } else if(o.type === "solid"){
+      ctx.save();
+      ctx.fillStyle = String(o.color || "#000000");
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.restore();
+      touched++;
+    } else if(o.type === "rect"){
+      ctx.save();
+      ctx.strokeStyle = String(o.color || "#ff2d55");
+      const lw = Math.max(2, Math.round(Number(o.width) || Math.min(W, H) / 120));
+      ctx.lineWidth = lw;
+      ctx.strokeRect(box.x + lw / 2, box.y + lw / 2, Math.max(1, box.w - lw), Math.max(1, box.h - lw));
+      ctx.restore();
+      touched++;
+    }
+  });
+  return { dataUrl: cv.toDataURL("image/jpeg", 0.88), width: W, height: H, touched: touched, cropped: cropped };
+}
+
+async function gridImageOf(dataUrl, step){
+  const im = await loadImageEl(dataUrl);
+  const cv = baseCanvas(im, 1280);
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  const gap = Math.max(2, Math.min(50, Number(step) || 10));
+  const fs = Math.max(10, Math.min(15, Math.round(W / 34)));
+  const lw = Math.max(1, Math.round(W / 420));
+  ctx.save();
+  ctx.lineWidth = lw;
+  for(let p = gap; p < 100; p += gap){
+    const x = Math.round(W * p / 100), y = Math.round(H * p / 100);
+    ctx.strokeStyle = "rgba(255,255,255,.62)";
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,.42)";
+    ctx.beginPath(); ctx.moveTo(x + lw, 0); ctx.lineTo(x + lw, H); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.62)";
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.strokeStyle = "rgba(0,0,0,.42)";
+    ctx.beginPath(); ctx.moveTo(0, y + lw); ctx.lineTo(W, y + lw); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.font = "600 " + fs + "px sans-serif";
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  for(let p = 0; p < 100; p += gap){
+    const x = Math.min(W - fs * 2.2, Math.max(0, W * p / 100 + 2));
+    const y = Math.min(H - fs - 2, Math.max(0, H * p / 100 + 2));
+    const tag = String(Math.round(p));
+    const tw = ctx.measureText(tag).width + 6;
+    ctx.fillStyle = "rgba(0,0,0,.62)";
+    ctx.fillRect(x, 1, tw, fs + 4);
+    ctx.fillRect(1, y, tw, fs + 4);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(tag, x + 3, 3);
+    ctx.fillText(tag, 4, y + 2);
+  }
+  ctx.restore();
+  return { dataUrl: cv.toDataURL("image/jpeg", 0.9), width: W, height: H };
+}
+
+/* 安全表达式求值：递归下降，不使用 eval */
+function calcEval(expr){
+  const src = String(expr || "")
+    .replace(/\s+/g, "")
+    .replace(/×/g, "*").replace(/÷/g, "/").replace(/π/g, "pi").replace(/（/g, "(").replace(/）/g, ")");
+  if(!src) throw new Error("表达式为空");
+  let i = 0;
+  const at = () => src[i];
+  const num = () => {
+    const m = /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(src.slice(i));
+    if(!m) throw new Error("这里需要一个数字：" + (src.slice(i, i + 12) || "末尾"));
+    i += m[0].length;
+    return parseFloat(m[0]);
+  };
+  const ident = () => {
+    const m = /^[A-Za-z_][A-Za-z_0-9]*/.exec(src.slice(i));
+    if(!m) throw new Error("无法识别：" + (src[i] || "末尾"));
+    i += m[0].length;
+    return m[0];
+  };
+  const FN = { sqrt: Math.sqrt, sin: Math.sin, cos: Math.cos, tan: Math.tan,
+               log: Math.log10, ln: Math.log, abs: Math.abs, round: Math.round,
+               floor: Math.floor, ceil: Math.ceil, exp: Math.exp };
+  function primary(){
+    const c = at();
+    if(c === "("){ i++; const v = sumExpr(); if(at() !== ")") throw new Error("括号不匹配"); i++; return v; }
+    if(c === "-"){ i++; return -primary(); }
+    if(c === "+"){ i++; return primary(); }
+    if(c && /[0-9.]/.test(c)) return num();
+    const id = ident().toLowerCase();
+    if(id === "pi") return Math.PI;
+    if(id === "e") return Math.E;
+    if(FN[id]){
+      if(at() !== "(") throw new Error(id + " 后面要跟括号");
+      i++;
+      const v = sumExpr();
+      if(at() !== ")") throw new Error("括号不匹配");
+      i++;
+      return FN[id](v);
+    }
+    throw new Error("未知函数或常量：" + id);
+  }
+  function power(){
+    const base = primary();
+    if(at() === "^"){ i++; return Math.pow(base, power()); }
+    return base;
+  }
+  function term(){
+    let v = power();
+    while(at() === "*" || at() === "/" || at() === "%"){
+      const op = src[i++];
+      const r = power();
+      v = op === "*" ? v * r : (op === "/" ? v / r : v % r);
+    }
+    return v;
+  }
+  function sumExpr(){
+    let v = term();
+    while(at() === "+" || at() === "-"){
+      const op = src[i++];
+      const r = term();
+      v = op === "+" ? v + r : v - r;
+    }
+    return v;
+  }
+  const out = sumExpr();
+  if(i < src.length) throw new Error("多余的内容：" + src.slice(i));
+  return out;
+}
+
+function toolAttachments(session){
+  const rows = [];
+  (session && session.messages || []).forEach(function(m){
+    if(m.hidden) return;
+    (m.attachments || []).forEach(function(a){
+      if(!a) return;
+      rows.push({
+        name: a.name || "未命名",
+        kind: a.kind === "image" ? "image" : "text",
+        size: a.size || (a.text || "").length,
+        available: !a.expired,
+        text: a.kind === "text" ? String(a.text || "") : "",
+        messageRole: m.role
+      });
+    });
+  });
+  return rows;
+}
+
+/* 执行一次工具调用，返回 { ok, brief, text, image } */
+async function runTool(call, session){
+  const name = String((call && call.name) || "");
+  let a = {};
+  const raw = String((call && call.args) || "").trim();
+  if(raw){
+    try{ a = JSON.parse(raw) || {}; }
+    catch(e){ return { ok: false, brief: "参数解析失败", text: "参数不是合法 JSON：" + raw.slice(0, 300) }; }
+    if(typeof a !== "object" || Array.isArray(a)) a = {};
+  }
+
+  if(name === "get_time"){
+    const now = new Date();
+    let zone = String(a.timezone || "").trim();
+    try{
+      const fmt = new Intl.DateTimeFormat("zh-CN", {
+        timeZone: zone || undefined, hour12: false, weekday: "long", year: "numeric",
+        month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      const local = fmt.format(now);
+      const tz = zone || (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+      return { ok: true, brief: local,
+               text: JSON.stringify({ local: local, timezone: tz, iso: now.toISOString(), epochSeconds: Math.floor(now.getTime() / 1000) }) };
+    }catch(e){
+      return { ok: false, brief: "时区无效", text: "无法识别的时区：" + zone + "。请用 Asia/Shanghai 这样的 IANA 名称。" };
+    }
+  }
+
+  if(name === "calc"){
+    const expression = String(a.expression || "").trim();
+    if(!expression) return { ok: false, brief: "缺少表达式", text: "请提供 expression 参数。" };
+    try{
+      const v = calcEval(expression);
+      const shown = Number.isFinite(v) ? String(Math.round(v * 1e10) / 1e10) : String(v);
+      return { ok: true, brief: expression + " = " + shown, text: JSON.stringify({ expression: expression, result: v }) };
+    }catch(e){
+      return { ok: false, brief: "算式有误", text: "计算失败：" + (e && e.message) };
+    }
+  }
+
+  if(name === "list_attachments"){
+    const rows = toolAttachments(session).map(function(r){
+      return { name: r.name, kind: r.kind, size: r.size, available: r.available };
+    });
+    return { ok: true, brief: rows.length ? rows.length + " 个附件" : "没有附件",
+             text: JSON.stringify(rows.length ? rows : { note: "本对话还没有附件" }, null, 2) };
+  }
+
+  if(name === "read_attachment"){
+    const key = String(a.name || "").trim().toLowerCase();
+    if(!key) return { ok: false, brief: "缺少文件名", text: "请提供 name 参数，可用 list_attachments 查看。" };
+    const list = toolAttachments(session).filter(function(r){ return r.kind === "text"; });
+    const hit = list.find(function(r){ return r.name.toLowerCase() === key; })
+             || list.find(function(r){ return r.name.toLowerCase().indexOf(key) >= 0; });
+    if(!hit) return { ok: false, brief: "没有这个附件",
+                      text: "没有匹配的文本附件。现有：" + (list.map(r => r.name).join("、") || "（无）") };
+    const full = String(hit.text || "");
+    const off = Math.max(0, parseInt(a.offset, 10) || 0);
+    const lim = Math.min(8000, Math.max(200, parseInt(a.limit, 10) || 2000));
+    const part = full.slice(off, off + lim);
+    const more = off + part.length < full.length;
+    return {
+      ok: true,
+      brief: hit.name + "（" + (off + 1) + "–" + (off + part.length) + "，共 " + full.length + " 字）",
+      text: part + (more ? "\n\n…（还剩 " + (full.length - off - part.length) + " 字，可用 offset=" + (off + part.length) + " 继续读）" : "")
+    };
+  }
+
+  if(name === "image_grid"){
+    const pic = pickToolImage(session, a.name);
+    if(!pic) return { ok: false, brief: "没有图片",
+                      text: "本对话里没有可用的图片附件。请让用户先发送图片。" };
+    try{
+      const out = await gridImageOf(pic.dataUrl, a.step);
+      return { ok: true, brief: "网格 · " + (pic.name || "图片"),
+               text: "已生成带百分比网格的参考图（" + out.width + "×" + out.height + "），显示在回答上方。"
+                   + "横线纵线的数字就是该位置占整张图的百分比：左边缘 x=0，右边缘 x=100，顶边 y=0，底边 y=100。"
+                   + "读出目标区域左上角与宽高后，用 edit_image 打码。",
+               image: out.dataUrl };
+    }catch(e){
+      return { ok: false, brief: "网格生成失败", text: "网格生成失败：" + ((e && e.message) || e) };
+    }
+  }
+
+  if(name === "edit_image"){
+    const pic = pickToolImage(session, a.name);
+    if(!pic) return { ok: false, brief: "没有图片",
+                      text: "本对话里没有可用的图片附件。请让用户先发送图片。" };
+    const ops = Array.isArray(a.ops) ? a.ops : [];
+    if(!ops.length) return { ok: false, brief: "缺少操作",
+                             text: "请提供 ops，例如 [{\"type\":\"mosaic\",\"x\":4,\"y\":12,\"w\":12,\"h\":8}]，坐标是百分比。" };
+    try{
+      const out = await editImageByOps(pic.dataUrl, ops);
+      if(!out.touched) return { ok: false, brief: "没有生效",
+                                text: "ops 里没有可执行的操作，或某个矩形宽高为 0。" };
+      const kinds = {};
+      ops.forEach(function(o){ if(o && o.type) kinds[o.type] = (kinds[o.type] || 0) + 1; });
+      const summary = Object.keys(kinds).map(function(k){ return k + "×" + kinds[k]; }).join("、");
+      return { ok: true, brief: "改图 " + summary + " · " + (pic.name || "图片"),
+               text: "已按 " + ops.length + " 个操作处理图片（" + summary + "），输出尺寸 " + out.width + "×" + out.height
+                   + (out.cropped ? "（已裁剪）" : "") + "。处理后的图片显示在回答上方，点图片可保存到相册。",
+               image: out.dataUrl };
+    }catch(e){
+      return { ok: false, brief: "处理失败", text: "图片处理失败：" + ((e && e.message) || e) };
+    }
+  }
+
+  if(name === "qr_code"){
+    const text = String(a.text || "");
+    if(!text) return { ok: false, brief: "缺少内容", text: "请提供 text 参数。" };
+    try{
+      const size = Math.min(480, Math.max(120, parseInt(a.size, 10) || 240));
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      const cells = qr.getModuleCount() + 4;
+      const cell = Math.max(2, Math.floor(size / cells));
+      const dataUrl = qr.createDataURL(cell, Math.round(cell * 2));
+      return { ok: true, brief: "二维码 · " + (text.length > 18 ? text.slice(0, 18) + "…" : text),
+               text: "二维码图片已生成并展示在回答上方，内容是：" + text,
+               image: dataUrl };
+    }catch(e){
+      return { ok: false, brief: "生成失败", text: "二维码生成失败：" + (e && e.message) };
+    }
+  }
+
+  return { ok: false, brief: "未知工具",
+           text: "没有叫 " + name + " 的工具。可用工具：" + TOOL_DEFS.map(function(t){ return t.function.name; }).join("、") };
+}
+
 /* ================= 发送 ================= */
 async function send(){
   const text = input.value.trim();
-  if(S.streaming) return;
+  if(busyHere()) return;
+  if(busyAny()){ toast("另一个对话正在生成，等它完成或回去点停止"); return; }
   if(!text && !pending.length) return;
 
   const _cfg = getCfg();
@@ -1905,20 +2916,31 @@ async function send(){
   scroller.style.scrollBehavior = "auto";   // 流式滚动不要平滑动画，否则每帧都在滚会抖
 
   const bot = { mid: uid(), role:"assistant", content:"", reasoning:"", streaming:true, ts: Date.now() };
+  if(atts.length){
+    const imgs = atts.filter(a => a.kind === "image").length;
+    const txts = atts.length - imgs;
+    pushTrace(bot, { k: "run", n: "处理附件",
+      d: (imgs ? imgs + " 张图片压缩到长边 1400px" : "") +
+         (imgs && txts ? "；" : "") +
+         (txts ? txts + " 个文本文件内联进消息" : "") });
+  }
   s.messages.push(bot);
   persist();
   renderThread();
   scrollBottom(true);
 
   S.streaming = true;
+  S.streamSid = s.id;
   updateSendBtn();
+  renderSessList();
 
   await requestChat(s, bot);
 }
 
 /* 重新生成：原回答保留为历史（superseded，不再进入上下文），新回答另起一条 */
 async function regenerate(mid){
-  if(S.streaming) return;
+  if(busyHere()) return;
+  if(busyAny()){ toast("另一个对话正在生成，等它完成再试"); return; }
   const s = currentSession();
   if(!s) return;
   const idx = s.messages.findIndex(m => m.mid === mid);
@@ -1940,6 +2962,7 @@ async function regenerate(mid){
 
   target.superseded = true;
   const bot = { mid: uid(), role:"assistant", content:"", reasoning:"", streaming:true, ts: Date.now() };
+  pushTrace(bot, { k: "run", n: "重新生成", d: "原回答保留为历史，不再进入上下文" });
   s.messages.push(bot);
   s.ts = Date.now();
   persist();
@@ -1948,48 +2971,88 @@ async function regenerate(mid){
   scrollBottom(true);
 
   S.streaming = true;
+  S.streamSid = s.id;
   updateSendBtn();
+  renderSessList();
 
   await requestChat(s, bot);
 }
 
-async function requestChat(session, bot){
+const MAX_TOOL_ROUNDS = 3;
+
+function toolsOn(){
+  try{ return localStorage.getItem("comate.tools.v1") !== "0"; }catch(e){ return true; }
+}
+
+const TOOL_RULES = "\n\n【工具使用约定】你可以调用本地工具把事真正做完，不要只给操作建议、更不要说做不到：\n"
+  + "· 用户要求修改、打码、遮挡、裁剪对话里的图片时：先调用 image_grid 得到带百分比网格的参考图，按网格读出目标区域，"
+  + "再调用 edit_image 真正处理。坐标一律是相对整图的百分比（0-100），不是像素。多个区域就在一个 ops 数组里一次给全。\n"
+  + "· 计算、当前时间、列附件、读附件内容、生成二维码，也直接调工具，不要口头估算。\n"
+  + "· 工具执行结果会直接显示在回答上方，回答里简要说明做了什么即可，不用重复贴参数。";
+
+/* 构造一次请求的消息体（含隐藏的工具上下文） */
+function buildPayload(session, bot, withTools){
   const cfg = getCfg();
-  bot.startedAt = Date.now();
-  startTick(bot);
-  NativeChat.keepAlive(true);
+  const messages = [];
+  session.messages.forEach(function(m){
+    if(m.role === "assistant" && m.superseded) return;
+    if(m.mid && bot && m.mid === bot.mid) return;   // 本轮回答收尾前不进上下文
+    if(m.role === "tool"){
+      messages.push({ role: "tool", tool_call_id: m.tool_call_id || "",
+                      name: m.name || "", content: String(m.content || "").slice(0, 8000) });
+      return;
+    }
+    if(m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length){
+      messages.push({ role: "assistant", content: m.content || "", tool_calls: m.tool_calls });
+      return;
+    }
+    const atts = (m.attachments || []).filter(function(a){ return a && !a.expired; });
+    if(m.role !== "user" || !atts.length){
+      messages.push({ role: m.role, content: m.content || "" });
+      return;
+    }
+    // 多模态：文本 + 图片，文本类文件内联进文本
+    let textOut = m.content || "";
+    atts.forEach(function(a){
+      if(a.kind === "text"){
+        textOut += (textOut ? "\n\n" : "") + "【文件：" + (a.name || "未命名") + "】\n```\n" + (a.text || "") + "\n```";
+      }
+    });
+    const parts = [];
+    if(textOut) parts.push({ type: "text", text: textOut });
+    atts.forEach(function(a){
+      if(a.kind === "image" && a.dataUrl){
+        parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
+      }
+    });
+    if(!parts.length){ messages.push({ role: "user", content: m.content || "" }); return; }
+    if(parts.length === 1 && parts[0].type === "text"){ messages.push({ role: "user", content: parts[0].text }); return; }
+    messages.push({ role: "user", content: parts });
+  });
+
   const payload = {
     base_url: cfg.base_url,
     api_key: cfg.api_key,
     model: cfg.model,
-    system_prompt: cfg.system_prompt || DEFAULT_SYS,
+    system_prompt: (cfg.system_prompt || DEFAULT_SYS) + (withTools ? TOOL_RULES : ""),
     temperature: typeof cfg.temperature === "number" ? cfg.temperature : 0.7,
-    messages: session.messages
-      .filter(m => !(m.role === "assistant" && (m.streaming || m.superseded)))
-      .map(function(m){
-        const atts = (m.attachments || []).filter(function(a){ return a && !a.expired; });
-        if(m.role !== "user" || !atts.length){
-          return { role: m.role, content: m.content || "" };
-        }
-        // 多模态：文本 + 图片，文本类文件内联进文本
-        let textOut = m.content || "";
-        atts.forEach(function(a){
-          if(a.kind === "text"){
-            textOut += (textOut ? "\n\n" : "") + "【文件：" + (a.name || "未命名") + "】\n```\n" + (a.text || "") + "\n```";
-          }
-        });
-        const parts = [];
-        if(textOut) parts.push({ type: "text", text: textOut });
-        atts.forEach(function(a){
-          if(a.kind === "image" && a.dataUrl){
-            parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
-          }
-        });
-        if(!parts.length) return { role: m.role, content: m.content || "" };
-        if(parts.length === 1 && parts[0].type === "text") return { role: "user", content: parts[0].text };
-        return { role: "user", content: parts };
-      }),
+    messages: messages,
   };
+  if(withTools) payload.tools = TOOL_DEFS;
+  return payload;
+}
+
+/* 跑一轮流式：把内容写进 bot，返回这一轮请求到的工具调用 */
+async function runOneRound(session, bot, payload){
+  let rafId = null;
+  let scheduled = false;
+  let shown = bot.content.length;
+  let shownReason = bot.reasoning.length;
+  let lastTs = 0;
+  let mdEl = null, bodyEl = null, tailEl = null;
+  let traceEl = null, thinkItem = null, thinkPre = null;
+  let lastHead = null, lastTail = null, lastReasonShown = -1;
+  let turnTools = [];
 
   /* 流式渲染：不再每帧重写整段 Markdown。
      做法：把已定稿的部分（到最后一个空行为止）渲染成 HTML 放在 .md-body，
@@ -1997,28 +3060,67 @@ async function requestChat(session, bot){
      · .md-body 只在「定稿内容变化」时才重排（等于按段落/句子分批出现），
        不会每帧重建 DOM，图片、公式、代码块不会反复重载，所以不会闪。
      · .md-tail 只更新一个文本节点，几乎零开销。 */
-  let rafId = null;
-  let scheduled = false;
-  let shown = 0;            // 正文已显示字数
-  let shownReason = 0;      // 思考过程已显示字数
-  let lastTs = 0;
-  let mdEl = null, bodyEl = null, tailEl = null, reasonEl = null;
-  let lastHead = null, lastTail = null, lastReason = null;
-
   function bindNode(){
+    // 不是这个会话的界面，就不要碰 DOM，避免写到别的对话上
+    if(S.currentId !== session.id){
+      mdEl = traceEl = bodyEl = tailEl = null;
+      thinkItem = thinkPre = null;
+      return;
+    }
     const nodes = thread.querySelectorAll(".msg.bot");
     const node = nodes[nodes.length - 1] || null;
     mdEl = node ? node.querySelector(".md") : null;
-    reasonEl = node ? node.querySelector(".reasoning") : null;
+    traceEl = node ? node.querySelector(".trace") : null;
+    thinkItem = thinkPre = null;
     bodyEl = tailEl = null;
-    lastHead = lastTail = lastReason = null;
+    lastHead = lastTail = null;
+    lastReasonShown = -1;
     if(mdEl){
       mdEl.innerHTML = '<div class="md-body"></div><span class="md-tail"></span><span class="cursor"></span>';
       bodyEl = mdEl.firstElementChild;
       tailEl = bodyEl.nextElementSibling;
     }
   }
-  bindNode();
+
+  /* 首次出现思考内容时，在 trace 顶部插入一个可折叠条目 */
+  function ensureThinkNode(){
+    if(thinkItem && !thinkItem.isConnected){ thinkItem = null; thinkPre = null; }
+    if(!traceEl || !traceEl.isConnected) bindNode();
+    if(!traceEl) return;
+    if(!thinkItem){
+      thinkItem = traceEl.querySelector(".t-think");
+      if(thinkItem && thinkItem.nextElementSibling){
+        thinkPre = thinkItem.nextElementSibling.querySelector(".think-pre");
+      }
+    }
+    if(thinkItem) return;
+    const item = document.createElement("div");
+    item.className = "t-item t-think open busy";
+    item.setAttribute("data-t", "0");
+    item.innerHTML = T_ICON.think + '<span class="t-t">正在深度思考</span>' + T_CHEV;
+    const body = document.createElement("div");
+    body.className = "t-body";
+    body.innerHTML = '<pre class="think-pre"></pre>';
+    traceEl.insertBefore(body, traceEl.firstChild);
+    traceEl.insertBefore(item, body);
+    thinkItem = item;
+    thinkPre = body.firstElementChild;
+    if(!Array.isArray(bot.trace)) bot.trace = [];
+    if(!bot.trace.some(function(it){ return it && it.k === "think"; })){
+      bot.trace.unshift({ k: "think", v: "", open: true, auto: true });
+    }
+  }
+
+  function updateThink(){
+    if(!thinkPre || lastReasonShown === shownReason) return;
+    lastReasonShown = shownReason;
+    thinkPre.textContent = bot.reasoning.slice(0, shownReason);
+    if(thinkItem){
+      thinkItem.classList.remove("busy");
+      const t = thinkItem.querySelector(".t-t");
+      if(t && t.textContent !== "思考中…") t.textContent = "思考中…";
+    }
+  }
 
   /* 找「可以定稿」的位置：优先最后一个空行；当前段太长时退而取最后一个句末标点 */
   const SENT = "。！？；!?;…\n";
@@ -2052,9 +3154,16 @@ async function requestChat(session, bot){
   function renderFrame(){
     scheduled = false;
     rafId = null;
-    // 已经切到别的对话：停止绘制，交给 finally 里的 renderThread 收尾
-    if(currentSession() !== session){ shown = bot.content.length; shownReason = bot.reasoning.length; return; }
-    if(!mdEl || !mdEl.isConnected){ bindNode(); if(!mdEl) return; }
+    // 已经切到别的对话：停止绘制，回来时会全量重画
+    if(currentSession() !== session) return;
+    if(!mdEl || !mdEl.isConnected){
+      // 切回来或界面重建：节点是新的，把进度归零，从头画一遍完整内容
+      shown = 0;
+      shownReason = 0;
+      bindNode();
+      if(!mdEl) return;
+      paintText();
+    }
 
     const now = performance.now();
     const factor = Math.max(1, Math.min(3, (now - (lastTs || now)) / 16));
@@ -2063,16 +3172,8 @@ async function requestChat(session, bot){
     if(shownReason < bot.reasoning.length){
       const remain = bot.reasoning.length - shownReason;
       shownReason = Math.min(bot.reasoning.length, shownReason + Math.max(2, Math.ceil(remain / 10), Math.round(18 * factor)));
-      const rTxt = bot.reasoning.slice(0, shownReason);
-      if(rTxt !== lastReason){
-        lastReason = rTxt;
-        if(!reasonEl){
-          reasonEl = document.createElement("div");
-          reasonEl.className = "reasoning";
-          mdEl.parentNode.insertBefore(reasonEl, mdEl);
-        }
-        reasonEl.textContent = rTxt;
-      }
+      ensureThinkNode();
+      updateThink();
     }
 
     if(shown < bot.content.length){
@@ -2110,13 +3211,20 @@ async function requestChat(session, bot){
       })();
     });
   }
+
+  bindNode();
+  paintText();
+
   const handle = NativeChat.chat(payload, {
     onDelta: d => { bot.content += d; paint(); },
     onReason: r => { bot.reasoning += r; paint(); },
     onUsage: u => { bot.usage = u; },
+    onTrace: t => { pushTrace(bot, { k: "run", n: (t && t.text) || "重试请求", bad: !!(t && t.bad) }); },
+    onTools: calls => { turnTools = calls; },
   });
   S.reqId = handle.id;
 
+  let failed = null;
   try{
     await handle.promise;
   }catch(err){
@@ -2124,23 +3232,89 @@ async function requestChat(session, bot){
     const stopped = msg === "已取消" || /disconnect|closed|Canceled|Socket/.test(msg);
     if(stopped){
       if(!bot.content && !bot.reasoning) bot.content = "（已停止）";
+      if(msg === "已取消") pushTrace(bot, { k: "run", n: "手动停止生成" });
     }else{
-      bot.content = bot.content || "";
       bot.content += (bot.content ? "\n\n" : "") + "⚠️ " + msg;
+      failed = msg;
     }
   }finally{
-    bot.streaming = false;
-    bot.elapsed = Math.max(1, Date.now() - (bot.startedAt || Date.now()));
-    stopTick();
-    NativeChat.keepAlive(false);
-    S.streaming = false;
-    S.reqId = null;
     await drain();
     if(rafId) cancelFrame(rafId);
     scheduled = false;
+  }
+  return { tools: failed ? [] : turnTools, failed: failed };
+}
+
+async function requestChat(session, bot){
+  bot.startedAt = Date.now();
+  startTick(bot);
+  S.streams = (S.streams || 0) + 1;
+  NativeChat.keepAlive(true);
+  const useTools = toolsOn();
+  let failed = null;
+
+  try{
+    for(let round = 0; round <= MAX_TOOL_ROUNDS; round++){
+      const payload = buildPayload(session, bot, useTools);
+      const turn = await runOneRound(session, bot, payload);
+      if(turn.failed){ failed = turn.failed; break; }
+      if(!turn.tools.length) break;
+      if(!useTools) break;
+      if(round === MAX_TOOL_ROUNDS){
+        pushTrace(bot, { k: "run", n: "工具调用达到上限", d: "已连续执行 " + MAX_TOOL_ROUNDS + " 轮工具" });
+        break;
+      }
+
+      const ids = turn.tools.map(function(){ return "call_" + uid(); });
+      session.messages.push({
+        role: "assistant", content: "", hidden: true, mid: uid(), ts: Date.now(),
+        tool_calls: turn.tools.map(function(c, i){
+          return { id: ids[i], type: "function",
+                   function: { name: String(c.name || ""), arguments: String(c.args || "") } };
+        })
+      });
+
+      for(let i = 0; i < turn.tools.length; i++){
+        const c = turn.tools[i];
+        const item = { k: "toolrun", name: String(c.name || "工具"), brief: "准备执行",
+                       running: true, open: false, args: String(c.args || "").slice(0, 800) };
+        pushTrace(bot, item);
+        const t0 = Date.now();
+        let res;
+        try{ res = await runTool(c, session); }
+        catch(e){ res = { ok: false, brief: "执行异常", text: "工具执行异常：" + ((e && e.message) || e) }; }
+        item.running = false;
+        item.ok = !!res.ok;
+        item.ms = Date.now() - t0;
+        item.brief = res.brief || item.name;
+        item.result = String(res.text || "").slice(0, 4000);
+        if(res.image) item.image = res.image;
+        refreshTrace(bot);
+        session.messages.push({
+          role: "tool", tool_call_id: ids[i], name: item.name,
+          content: String(res.text || ""), hidden: true, mid: uid(), ts: Date.now()
+        });
+      }
+      persist();
+    }
+  }catch(e){
+    if(!bot.content) bot.content = "⚠️ " + ((e && e.message) || "出错了");
+  }finally{
+    bot.streaming = false;
+    syncThink(bot);
+    sealTrace(bot);
+    bot.elapsed = Math.max(1, Date.now() - (bot.startedAt || Date.now()));
+    if(S.streamSid === session.id){
+      S.streamSid = null;
+      S.reqId = null;
+      S.streaming = false;
+      stopTick();
+    }
+    S.streams = Math.max(0, (S.streams || 0) - 1);
+    if(S.streams <= 0) NativeChat.keepAlive(false);
     if(!bot.usage || !(bot.usage.total || bot.usage.completion)){
       const whole = session.messages
-        .filter(m => !(m.role === "assistant" && m.streaming))
+        .filter(m => !m.hidden)
         .map(m => m.content || "").join("\n");
       const pin = estimateTokens(whole);
       const cout = estimateTokens(bot.content);
@@ -2157,6 +3331,10 @@ async function requestChat(session, bot){
 function stopStreaming(){
   if(S.reqId) NativeChat.cancel(S.reqId);
   S.reqId = null;
+  S.streamSid = null;
+  S.streaming = false;
+  renderSessList();
+  updateSendBtn();
 }
 
 /* ================= 输入框 ================= */
@@ -2174,7 +3352,7 @@ input.addEventListener("keydown", e=>{
 input.addEventListener("focus", ()=>{ setTimeout(()=>scrollBottom(true), 260); });
 
 sendBtn.addEventListener("click", ()=>{
-  if(S.streaming) stopStreaming();
+  if(busyHere()) stopStreaming();
   else send();
 });
 
@@ -2357,8 +3535,6 @@ $("btnMenu").addEventListener("click", function(){
     openDrawer();
   }
 });
-$("btnCloseDrawer").addEventListener("click", closeDrawer);
-$("overlay").addEventListener("click", closeDrawer);
 (function bindSearch(){
   const el = $("sessSearch");
   if(el) el.addEventListener("input", renderSessList);
@@ -2375,6 +3551,8 @@ $("overlay").addEventListener("click", closeDrawer);
   if(wideQuery.addEventListener) wideQuery.addEventListener("change", onChange);
   else if(wideQuery.addListener) wideQuery.addListener(onChange);
 })();
+$("btnCloseDrawer").addEventListener("click", closeDrawer);
+$("overlay").addEventListener("click", closeDrawer);
 $("btnSettings").addEventListener("click", openSheet);
 $("btnCloseSheet").addEventListener("click", closeSheet);
 $("sheet").addEventListener("click", e=>{ if(e.target.id === "sheet") closeSheet(); });
@@ -2506,6 +3684,7 @@ function switchTab(name){
     const el = $(map[k]);
     if(el) el.hidden = k !== name;
   });
+  if(name === "lock"){ secUnlocked = false; renderLockSettings(); }
   if(name === "cache") refreshCacheInfo();
   const card = document.querySelector("#sheet .sheet-card");
   if(card) card.scrollTop = 0;
@@ -2523,14 +3702,16 @@ function showView(v){
 function openSheet(){
   $("viewEdit").style.display = "none";
   $("viewList").style.display = "block";
+  secUnlocked = false;
   switchTab(activeTab);
+  renderToolsSwitch();
   $("sheetTitle").textContent = "设置";
   renderProvList();
   renderLockSettings();
   refreshCacheInfo();
   $("sheet").classList.add("show");
 }
-function closeSheet(){ $("sheet").classList.remove("show"); }
+function closeSheet(){ $("sheet").classList.remove("show"); secUnlocked = false; }
 
 function openPicker(){
   renderPicker();
@@ -2686,8 +3867,9 @@ function localSize(){
 
 function diskSize(){
   try{
-    if(nativeReady()){
-      const o = JSON.parse(String(nativeRead("cacheSize", "{}") || "{}"));
+    const raw = nativeRead("cacheSize", "");
+    if(raw){
+      const o = JSON.parse(String(raw));
       return Number(o.bytes) || 0;
     }
   }catch(e){}
@@ -2740,10 +3922,38 @@ function renderQr(uri){
   }
 }
 
+let secUnlocked = false;   // 本次打开设置面板内是否已通过动态码
+
 function renderLockSettings(){
-  $("lockEnabled").checked = !!S.lock.enabled;
-  $("lockSetup").style.display = S.lock.enabled ? "flex" : "none";
-  if(!S.lock.enabled) return;
+  const on = !!S.lock.enabled;
+  $("lockEnabled").checked = on;
+
+  // 已开启且未验证：密钥区域整体上锁，页面上不保留任何密钥痕迹
+  const needGate = on && !!S.lock.secret && !secUnlocked;
+  $("lockEnabled").disabled = needGate;
+  $("secGate").hidden = !needGate;
+  $("lockSetup").style.display = (on && !needGate) ? "flex" : "none";
+
+  if(needGate){
+    $("qrHolder").innerHTML = "";
+    $("secretText").textContent = "";
+    $("intervalRow").innerHTML = "";
+    $("secGateCode").value = "";
+    $("secGateStatus").className = "status-line";
+    $("secGateStatus").textContent = "";
+    $("lockHint").textContent = "密钥已隐藏。查看密钥或修改验证设置，需要先输入 Authenticator 里的 6 位动态码。";
+    setTimeout(function(){ try{ $("secGateCode").focus(); }catch(err){ } }, 140);
+    return;
+  }
+
+  $("secGateCode").value = "";
+  $("secGateStatus").className = "status-line";
+  $("secGateStatus").textContent = "";
+
+  if(!on){
+    $("lockHint").textContent = "开启后，打开 App 需要输入 Authenticator 里的 6 位动态码。";
+    return;
+  }
 
   if(!S.lock.secret) S.lock.secret = genSecret();
 
@@ -2767,11 +3977,70 @@ function renderLockSettings(){
 
   $("secretText").textContent = String(S.lock.secret).replace(/(.{4})/g, "$1 ").trim();
   renderQr(otpauthUri(S.lock.secret));
+  $("lockHint").textContent = "开启后，打开 App 需要输入 Authenticator 里的 6 位动态码。";
 }
+
+let secGateBusy = false;
+async function trySecGate(){
+  if(secGateBusy) return;
+  const input = $("secGateCode");
+  const st = $("secGateStatus");
+  const code = String(input.value || "").replace(/\D/g, "");
+  if(code.length !== 6){
+    st.className = "status-line err";
+    st.textContent = "请输入 6 位数字动态码";
+    return;
+  }
+  secGateBusy = true;
+  st.className = "status-line";
+  st.textContent = "正在验证…";
+  let ok = false;
+  try{ ok = await verifyOtp(S.lock.secret, code); }catch(e){ ok = false; }
+  secGateBusy = false;
+  if(ok){
+    secUnlocked = true;
+    st.className = "status-line ok";
+    st.textContent = "已解锁";
+    renderLockSettings();
+    toast("已解锁，密钥已显示");
+  }else{
+    st.className = "status-line err";
+    st.textContent = "动态码不正确，请核对手机时间后重试";
+    input.value = "";
+    try{ input.focus(); }catch(e){}
+  }
+}
+
+$("secGateGo").addEventListener("click", trySecGate);
+$("secGateCode").addEventListener("input", function(e){
+  const v = String(e.target.value || "").replace(/\D/g, "").slice(0, 6);
+  e.target.value = v;
+  if(v.length === 6) trySecGate();
+});
+$("secGateCode").addEventListener("keydown", function(e){
+  if(e.key === "Enter"){ e.preventDefault(); trySecGate(); }
+});
+
+function renderToolsSwitch(){
+  const box = $("toolsEnabled");
+  if(box) box.checked = toolsOn();
+}
+
+$("toolsEnabled").addEventListener("change", function(e){
+  try{ localStorage.setItem("comate.tools.v1", e.target.checked ? "1" : "0"); }catch(err){}
+  toast(e.target.checked ? "已允许模型调用工具" : "已关闭工具调用");
+});
 
 $("lockEnabled").addEventListener("change", function(e){
   const on = !!e.target.checked;
+  // 关闭验证同样要先验证动态码（未解锁时开关本身是禁用的，这里再兜一层）
+  if(!on && S.lock.enabled && S.lock.secret && !secUnlocked){
+    e.target.checked = true;
+    toast("请先验证动态码再修改");
+    return;
+  }
   if(on && !S.lock.secret) S.lock.secret = genSecret();
+  if(on) secUnlocked = true;        // 本人刚开启，当场可见密钥
   S.lock.enabled = on;
   if(on) S.unlockAt = Date.now();   // 开启的当下视为已解锁，下次启动才要求验证
   saveLock();
@@ -2853,8 +4122,8 @@ function refreshState(){
   S.server = { configured: configured, model: c.model || "", base_url: c.base_url || "" };
   const shortName = configured ? (p && p.name ? p.name : c.model) : "未配置 · 点此添加";
   $("modelLabel").innerHTML = esc(shortName) + '<i class="arrow"></i>';
-  const footModel = $("footModel");
-  if(footModel) footModel.textContent = configured ? (p && p.name ? p.name : (c.model || "已配置")) : "未配置";
+  const footM = $("footModel");
+  if(footM) footM.textContent = configured ? (c.model || shortName) : "未配置";
   $("hint").textContent = configured
     ? "本机直连 · " + (c.model || "")
     : "还没配置模型，点顶部名称或右上角齿轮设置";
@@ -2864,6 +4133,10 @@ function refreshState(){
 /* 系统返回键 */
 window.__onBack = function(){
   if($("lock").classList.contains("show")) return true;          // 锁屏时拦截返回
+  if($("tools") && $("tools").classList.contains("show")){
+    if(window.IDX && window.IDX.tools) window.IDX.tools.close();
+    return true;
+  }
   if($("picker").classList.contains("show")){ closePicker(); return true; }
   if($("sheet").classList.contains("show")){
     if($("viewEdit").style.display === "flex"){
@@ -2910,7 +4183,7 @@ function init(){
   }
 }
 
-/* ================= iOS 键盘 / 视口适配 ================= */
+/* 键盘/分屏：用 visualViewport 高度驱动 --app-h，避免 iPad 上被键盘顶飞 */
 (function fitViewport(){
   const vv = window.visualViewport;
   if(!vv) return;
@@ -2929,7 +4202,6 @@ function init(){
   vv.addEventListener("resize", schedule);
   vv.addEventListener("scroll", schedule);
   apply();
-  // 输入框获得焦点时确保滚到底部
   document.addEventListener("focusin", function(e){
     if(e.target && (e.target.id === "input" || e.target.tagName === "TEXTAREA")){
       setTimeout(function(){ scrollBottom(true); }, 120);
@@ -2940,5 +4212,12 @@ function init(){
 init();
 })();
 </script>
+<script src="lib/index-zip.js"></script>
+<script src="lib/index-ooxml.js"></script>
+<script src="lib/index-pptx.js"></script>
+<script src="lib/index-pdf.js"></script>
+<script src="lib/index-image.js"></script>
+<script src="lib/index-tools.js"></script>
+</div><!-- /app -->
 </body>
 </html>
