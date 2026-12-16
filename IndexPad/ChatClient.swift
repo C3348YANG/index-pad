@@ -16,7 +16,7 @@ final class ChatClient: NSObject {
     static let shared = ChatClient()
 
     private static let userAgent =
-        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.0"
+        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.1"
 
     private var session: URLSession!
     private let lock = NSLock()

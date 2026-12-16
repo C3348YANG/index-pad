@@ -1,4 +1,4 @@
-# Index · iPad 版（1.3.0）
+# Index · iPad 版（1.3.1）
 
 基于现有 **Index 1.2.8**（Android / WebView 版）重制的 **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
@@ -79,7 +79,7 @@ ipad/
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│ WKWebView（http://127.0.0.1:<随机端口>/index.html）      │
+│ WKWebView（http://127.0.0.1:47821/index.html，固定端口）      │
 │   index.html：聊天 UI / Markdown / KaTeX / 多配置 / 锁屏 │
 └───────────────┬──────────────────────────────────────┘
                 │ postMessage({cmd, args})
@@ -107,7 +107,7 @@ ipad/
 
 | 项目 | Android | iPad |
 | --- | --- | --- |
-| 页面源 | `https://appassets.androidplatform.net`（`shouldInterceptRequest`） | `http://127.0.0.1:<随机端口>`（`NWListener`） |
+| 页面源 | `https://appassets.androidplatform.net`（`shouldInterceptRequest`） | `http://127.0.0.1:47821`（`NWListener`，固定端口） |
 | JS 桥 | `window.AndroidChat`（`@JavascriptInterface`） | `window.webkit.messageHandlers.index` |
 | 回调函数 | `__nativeChunk/Usage/Done/Error/Test` | 同名，完全一致 |
 | 保活 | 前台服务 + `PARTIAL_WAKE_LOCK` | `beginBackgroundTask` + `isIdleTimerDisabled` |
@@ -151,7 +151,7 @@ ipad/
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.3.0（Build 1） |
+| 版本 | 1.3.1（Build 2） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -170,3 +170,29 @@ ipad/
 | 状态栏配色 | 固定浅色文字，浅色主题下状态栏对比度略低 |
 | 分屏 / 台前调度 | 宽度 < 700pt 时自动退回单列布局 |
 | 应用图标 | 1024 单尺寸，Xcode 自动生成其余规格 |
+| 端口占用 | 本地服务固定用 47821（备用 47822–47825）。若这几个端口都被别的进程占用，会退回随机端口，此时读不到原配置（旧数据仍在，下次端口恢复即可见） |
+
+
+---
+
+## 七、更新记录
+
+### 1.3.1（Build 2）— 修复「重开 App 后模型配置和历史记录消失」
+
+**根因**：WKWebView 的 `localStorage` 按「协议 + 主机 + **端口**」三元组划分存储空间。
+1.3.0 的本地服务用 `NWListener(using:on: .any)` 让系统**随机分配端口**，于是每次冷启动页面源都不同：
+
+```
+第 1 次启动 → http://127.0.0.1:53412  ← 在这里写入了配置和会话
+第 2 次启动 → http://127.0.0.1:60127  ← 全新源，localStorage 是空的
+第 3 次启动 → http://127.0.0.1:48890  ← 又是空的
+```
+
+数据并没有被删除，只是被隔离在各自的端口源下，页面再也读不到，表现出来就是「配置和聊天记录全丢」。
+
+**修复**：`LocalHTTPServer` 改为**固定端口** 47821（被占用时按 47822–47825 顺序尝试），端口不变 → 源不变 → 配置、会话、草稿、锁屏设置、主题都会正常留在原地。
+
+**升级须知**：
+
+- 旧版本遗留在各随机端口下的数据无法迁移（源不同，JS 层面读不到），装 1.3.1 之后**需要重新填一次模型配置**，此后即长期保留；
+- 重装 App（自签掉签后重新签名安装）仍会清空沙盒数据，这与本问题无关。
