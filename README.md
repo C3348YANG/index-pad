@@ -166,7 +166,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.3.5（Build 4） |
+| 版本 | 1.3.5（Build 5） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
