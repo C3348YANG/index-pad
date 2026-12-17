@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import UniformTypeIdentifiers
+import PhotosUI
 
 final class WebViewController: UIViewController {
 
@@ -79,7 +80,94 @@ final class WebViewController: UIViewController {
     /// 从后台回到前台时调用，交给页面判断是否需要重新验证
     func notifyResume() {
         guard let webView = webView else { return }
+        injectSigningInfo()
         webView.evaluateJavaScript("window.__nativeResume && window.__nativeResume()", completionHandler: nil)
+    }
+
+    // MARK: - 签名有效期（读 embedded.mobileprovision 的 ExpirationDate）
+
+    fileprivate func injectSigningInfo() {
+        guard let webView = webView else { return }
+        let script = "window.__iosSigning = \(signingInfoJSON()); window.__iosSigningUpdated && window.__iosSigningUpdated();"
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    /// 返回 {"days": 剩余天数, "expires": "yyyy-MM-dd", "team": "..."}；取不到时返回 null
+    private func signingInfoJSON() -> String {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let xmlStart = data.range(of: Data("<?xml".utf8)),
+              let xmlEnd = data.range(of: Data("</plist>".utf8), options: [], in: xmlStart.lowerBound..<data.count)
+        else { return "null" }
+        let plistData = data.subdata(in: xmlStart.lowerBound..<xmlEnd.upperBound)
+        guard let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil),
+              let dict = plist as? [String: Any],
+              let expiration = dict["ExpirationDate"] as? Date
+        else { return "null" }
+
+        let days = Int(ceil(expiration.timeIntervalSinceNow / 86400.0))
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.timeZone = TimeZone.current
+        let expires = formatter.string(from: expiration)
+        let team = dict["TeamName"] as? String ?? ""
+        return "{\"days\": \(days), \"expires\": \(jsLiteral(expires)), \"team\": \(jsLiteral(team))}"
+    }
+
+    // MARK: - 相册选图（PHPicker：不需要相册权限）
+
+    fileprivate func pickPhotos() {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 0            // 0 表示可多选
+        config.preferredAssetRepresentationMode = .current
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    private final class PickedBox {
+        var items: [(index: Int, name: String, image: UIImage)] = []
+    }
+
+    fileprivate func deliverPickedImages(_ images: [(name: String, image: UIImage)]) {
+        guard let webView = webView else { return }
+        var payload: [[String: Any]] = []
+        for item in images {
+            guard let full = downscale(item.image, maxSide: 1600),
+                  let jpeg = full.jpegData(compressionQuality: 0.85) else { continue }
+            var entry: [String: Any] = [
+                "name": item.name,
+                "dataUrl": "data:image/jpeg;base64," + jpeg.base64EncodedString(),
+                "size": jpeg.count
+            ]
+            if let thumb = downscale(item.image, maxSide: 360),
+               let thumbData = thumb.jpegData(compressionQuality: 0.6) {
+                entry["thumb"] = "data:image/jpeg;base64," + thumbData.base64EncodedString()
+            }
+            payload.append(entry)
+        }
+        guard !payload.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else {
+            showAlert("图片读取失败，换个格式再试试")
+            return
+        }
+        webView.evaluateJavaScript("window.__nativePhotos && window.__nativePhotos(\(json));", completionHandler: nil)
+    }
+
+    private func downscale(_ image: UIImage, maxSide: CGFloat) -> UIImage? {
+        let w = image.size.width, h = image.size.height
+        guard w > 0, h > 0 else { return nil }
+        let scale = maxSide / max(w, h)
+        if scale >= 1 { return image }
+        let size = CGSize(width: floor(w * scale), height: floor(h * scale))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     private func showFatal(_ message: String) {
@@ -175,6 +263,10 @@ final class WebViewController: UIViewController {
             break
         case "saveFile":
             saveFileToIndex(name: str(0), mime: str(1), base64: str(2))
+        case "pickPhoto":
+            pickPhotos()
+        case "signingInfo":
+            injectSigningInfo()
         case "openFile", "shareFile":
             if let u = lastSavedURL { presentShare([u]) }
             else { showAlert("还没有可打开的文件，先生成或保存一个") }
@@ -205,6 +297,8 @@ extension WebViewController: WKNavigationDelegate {
         let json = ChatClient.shared.cacheSizeJSON()
         let script = "window.__iosCacheSize = \(jsLiteral(json));"
         webView.evaluateJavaScript(script, completionHandler: nil)
+        // 首页展示签名剩余有效期
+        injectSigningInfo()
     }
 
     func webView(_ webView: WKWebView,
@@ -266,5 +360,44 @@ extension WebViewController: UIDocumentPickerDelegate {
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         let handler = filePickers.removeValue(forKey: ObjectIdentifier(controller))
         handler?(nil)
+    }
+}
+
+// MARK: - PHPickerViewControllerDelegate（系统相册）
+
+extension WebViewController: PHPickerViewControllerDelegate {
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard !results.isEmpty else { return }
+
+        let box = PickedBox()
+        let lock = NSLock()
+        let group = DispatchGroup()
+        let stamp = Int(Date().timeIntervalSince1970)
+
+        for (index, result) in results.enumerated() {
+            let provider = result.itemProvider
+            guard provider.canLoadObject(ofClass: UIImage.self) else { continue }
+            let suggested = provider.suggestedName ?? "photo_\(stamp)_\(index)"
+            let lower = suggested.lowercased()
+            let name = (lower.hasSuffix(".jpg") || lower.hasSuffix(".jpeg")) ? suggested : suggested + ".jpg"
+            group.enter()
+            provider.loadObject(ofClass: UIImage.self) { object, _ in
+                defer { group.leave() }
+                guard let image = object as? UIImage else { return }
+                lock.lock()
+                box.items.append((index: index, name: name, image: image))
+                lock.unlock()
+            }
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            guard let self = self else { return }
+            let ordered = box.items
+                .sorted { $0.index < $1.index }
+                .map { (name: $0.name, image: $0.image) }
+            self.deliverPickedImages(ordered)
+        }
     }
 }

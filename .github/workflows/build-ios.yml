@@ -1,5 +1,8 @@
 name: Build iOS IPA
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -59,3 +62,11 @@ jobs:
           name: IndexPad-unsigned-ipa
           path: IndexPad-unsigned.ipa
           retention-days: 30
+
+      - name: Publish release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Index iPad ${{ github.ref_name }}
+          body: 未签名 IPA，用爱思助手 / Sideloadly 自签后安装（步骤见 ipad/README.md）。
+          files: IndexPad-unsigned.ipa

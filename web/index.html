@@ -249,6 +249,10 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .welcome .ver{font-size:12px;color:var(--text-faint);letter-spacing:.6px;
   font-variant-numeric:tabular-nums;margin-top:-4px;}
 .welcome p{margin:0;font-size:13.5px;max-width:340px;line-height:1.7;}
+.welcome .sign-slot:empty{display:none;}
+.welcome .sign{font-size:12px;color:var(--text-faint);letter-spacing:.4px;margin-top:-6px;font-variant-numeric:tabular-nums;}
+.welcome .sign.warn{color:#f0b429;}
+.welcome .sign.bad{color:#f87171;}
 
 /* ---------------- 输入区 ---------------- */
 .composer{
@@ -511,6 +515,29 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .modal-card p{margin:0;font-size:13px;line-height:1.7;color:var(--text-dim);word-break:break-all;}
 .modal-actions{display:flex;gap:10px;margin-top:18px;}
 .modal-actions button{flex:1;width:auto;}
+
+/* ---------------- 附件来源（相册 / 文件） ---------------- */
+.src-sheet{
+  position:fixed;inset:0;z-index:140;display:flex;align-items:flex-end;justify-content:center;
+  padding:12px 12px calc(12px + var(--safe-b));background:rgba(0,0,0,.55);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .18s;
+}
+.src-sheet.show{opacity:1;pointer-events:auto;}
+.src-sheet .sheet{
+  width:100%;max-width:420px;background:var(--bg-soft);border:1px solid var(--line);
+  border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5);
+  transform:translateY(16px);transition:transform .2s cubic-bezier(.4,0,.2,1);
+}
+.src-sheet.show .sheet{transform:none;}
+.src-sheet button{
+  display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;background:none;border:0;
+  border-bottom:1px solid var(--line);color:var(--text);font-size:15px;text-align:left;
+}
+.src-sheet button:last-child{border-bottom:0;}
+.src-sheet button:active{background:var(--bg-elev);}
+.src-sheet .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.src-sheet .cancel{justify-content:center;color:var(--text-dim);font-size:14.5px;}
 
 /* ---------------- 缓存信息 ---------------- */
 .cache-box{display:flex;flex-direction:column;gap:7px;padding:2px 0 2px;}
@@ -884,6 +911,20 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 
 <input type="file" id="filePicker" multiple style="display:none">
 
+<div class="src-sheet" id="srcSheet" role="dialog" aria-modal="true" aria-label="添加内容">
+  <div class="sheet">
+    <button type="button" data-src="album">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
+      相册（图片）
+    </button>
+    <button type="button" data-src="file">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+      文件（文本、文档等）
+    </button>
+    <button type="button" data-src="cancel" class="cancel">取消</button>
+  </div>
+</div>
+
 <div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -1132,7 +1173,7 @@ const LS_THEME= "comate.theme.v1";
 const LS_CFG  = "comate.cfg.v1";
 const LS_DRAFT= "comate.drafts.v1";
 
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.3.5";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -2135,6 +2176,23 @@ function msgHTML(m, isLast){
   </div>`;
 }
 
+/* ================= 签名有效期（iOS 原生注入 window.__iosSigning） ================= */
+function signingHTML(){
+  const s = window.__iosSigning;
+  if(!s || typeof s.days !== "number") return "";
+  const d = s.days;
+  const cls = d <= 0 ? "sign bad" : (d <= 7 ? "sign warn" : "sign");
+  const txt = d > 0 ? `签名有效期还剩 ${d} 天` : "签名已过期，需重新签名安装";
+  const tip = s.expires ? ` title="证书到期日 ${s.expires}"` : "";
+  return `<div class="${cls}"${tip}>${txt}</div>`;
+}
+window.__iosSigningUpdated = function(){
+  try{
+    const slot = thread.querySelector(".welcome .sign-slot");
+    if(slot) slot.innerHTML = signingHTML();
+  }catch(e){}
+};
+
 function renderThread(){
   const s = currentSession();
   const visible = s ? s.messages.filter(function(m){ return !m.hidden; }) : [];
@@ -2142,7 +2200,8 @@ function renderThread(){
     thread.innerHTML = `<div class="welcome">
       <h2>Index</h2>
       <div class="ver">v${APP_VERSION}</div>
-      <p>本机直连模型接口，不经过任何中转服务器，也不依赖电脑开机。<br>点输入框左侧 ＋ 可以发图片和文本文件（模型需支持视觉）。</p>
+      <div class="sign-slot">${signingHTML()}</div>
+      <p>本机直连模型接口，不经过任何中转服务器，也不依赖电脑开机。<br>点输入框左侧 ＋ 可以从相册选图片，也可以发文本文件（模型需支持视觉）。</p>
     </div>`;
     return;
   }
@@ -2348,17 +2407,65 @@ function renderPending(){
   updateSendBtn();
 }
 
-$("attachBtn").addEventListener("click", function(){
-  if(busyHere()){ toast("生成中，先停止再添加附件"); return; }
+/* ================= 附件来源：相册 / 文件 ================= */
+const srcSheet = $("srcSheet");
+function openSrcSheet(){ if(srcSheet) srcSheet.classList.add("show"); }
+function closeSrcSheet(){ if(srcSheet) srcSheet.classList.remove("show"); }
+function pickFromFiles(){
   const fp = $("filePicker");
   fp.value = "";
   fp.click();
+}
+
+if(srcSheet){
+  srcSheet.addEventListener("click", function(e){
+    const btn = e.target.closest("[data-src]");
+    if(!btn){ if(e.target === srcSheet) closeSrcSheet(); return; }
+    const kind = btn.getAttribute("data-src");
+    closeSrcSheet();
+    if(kind === "cancel") return;
+    if(kind === "album"){
+      // iOS 由原生弹系统相册；其余环境（安卓原生弹窗、浏览器）退回文件选择
+      if(iosHandler()){ nativeCall("pickPhoto", []); return; }
+    }
+    pickFromFiles();
+  });
+}
+
+$("attachBtn").addEventListener("click", function(){
+  if(busyHere()){ toast("生成中，先停止再添加附件"); return; }
+  // iPad / iPhone：先问相册还是文件，相册走原生 PHPicker
+  if(iosHandler()){ openSrcSheet(); return; }
+  pickFromFiles();
 });
 $("filePicker").addEventListener("change", function(e){
   const files = e.target.files;
   addFiles(files);
   e.target.value = "";
 });
+
+/* iOS 相册选完图片后由原生回传：[{name, dataUrl, thumb, size}] */
+window.__nativePhotos = function(list){
+  try{
+    if(!list || !list.length) return;
+    const room = MAX_ATTACH - pending.length - pendingBusy;
+    if(room <= 0){ toast("最多 " + MAX_ATTACH + " 个附件"); return; }
+    if(list.length > room) toast("最多 " + MAX_ATTACH + " 个附件，已忽略多余的");
+    list.slice(0, room).forEach(function(it){
+      const url = it && it.dataUrl ? it.dataUrl : "";
+      if(!url) return;
+      pending.push({
+        kind: "image",
+        name: it.name || "image.jpg",
+        dataUrl: url,
+        thumb: it.thumb || url,
+        size: (typeof it.size === "number" ? it.size : url.length)
+      });
+    });
+    renderPending();
+    autoGrow();
+  }catch(e){ console.warn("[photos]", e); }
+};
 
 document.addEventListener("click", function(e){
   const rm = e.target.closest("[data-rm]");

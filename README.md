@@ -1,6 +1,6 @@
-# Index · iPad 版（与手机版 1.3.4 同源）
+# Index · iPad 版（1.3.5）
 
-基于 **Index 1.3.4**（Android / WebView 版）的同一份 `index.html` 构建的 **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.3.5**（Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -117,19 +117,24 @@ ipad/
 
 前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**：Android 走 `window.AndroidChat` 同步接口，iOS 走 `WKScriptMessageHandler`（`cmd` + `args`）。
 
-Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile`。
+Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）。
+
+1.3.5 新增相册能力：点输入框左侧 ＋ 弹出网页层「相册（图片）/ 文件（文本、文档等）」面板——相册走原生 `PHPickerViewController`（多选、不需要相册权限），选完缩到 1600 px 后以 base64 回传 `window.__nativePhotos()` 进附件栏；文件仍走 `UIDocumentPickerViewController`。
+
+首页版本号下方会显示「签名有效期还剩 X 天」：原生读取 `embedded.mobileprovision` 的 `ExpirationDate` 注入 `window.__iosSigning`，7 天内变黄、过期变红；无描述文件（未签名调试包）时不显示。
 
 其中 `saveFile` 是 1.3.4 新增：把 Base64 落盘到 App 沙盒的 `Documents/Index/`，然后弹系统分享面板，可直接「存储图像」到相册或「存储到文件」。`openFile` / `shareFile` 复用最后一次保存的文件。
 
 ---
 
-## 四、功能清单（与手机版 1.3.4 一致）
+## 四、功能清单（与手机版 1.3.5 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
 - KaTeX 离线数学公式（`$…$`、`$$…$$`、`\(…\)`、`\[…\]`）
 - 多套模型配置（可添加、随时切换，内置智谱 / 硅基流动 / DeepSeek / 通义 / OpenAI 预设）
-- 图片与文本文件多模态发送
+- 图片与文本文件多模态发送（1.3.5 起可选手机相册里的图片，无需相册权限）
+- 首页显示签名剩余有效期（读取描述文件到期日）
 - 多会话管理（草稿与附件按对话隔离）
 - 生成期间不熄屏 + 后台保活
 - 实时用时与 token 用量
@@ -161,7 +166,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.3.1（Build 2） |
+| 版本 | 1.3.5（Build 4） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
