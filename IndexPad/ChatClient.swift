@@ -16,7 +16,7 @@ final class ChatClient: NSObject {
     static let shared = ChatClient()
 
     private static let userAgent =
-        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.7"
+        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.8"
 
     private var session: URLSession!
     private let lock = NSLock()
@@ -39,6 +39,10 @@ final class ChatClient: NSObject {
 
     private final class StreamState {
         let reqId: String
+        /// 能力记忆的键（接口主机 + 模型）与本轮用户开关，收尾时用于回写
+        var capKey = ""
+        var userThink = true
+        var capThink = true
         var buffer = Data()
         var pendingDelta = ""
         var pendingReason = ""
@@ -83,6 +87,23 @@ final class ChatClient: NSObject {
         // 页面上的「请求时开启推理」开关（1.3.7）
         let wantThinking = (payload["thinking"] as? Bool) ?? true
 
+        // 上次学到的「这家接口不认哪些字段」：直接从被剔除的状态起跑，省掉那次 400
+        let caps = (payload["caps"] as? [String: Any]) ?? [:]
+        let capKey = Self.capKey(baseUrl: baseUrl, model: model)
+        var initial = RequestFlags()
+        if let v = caps["tools"] as? Bool { initial.tools = v }
+        if let v = caps["usage"] as? Bool { initial.usage = v }
+        var capThink = true
+        if let v = caps["thinking"] as? Bool { capThink = v }
+        initial.thinking = capThink && wantThinking
+        var remembered: [String] = []
+        if !initial.tools { remembered.append("tools") }
+        if !initial.usage { remembered.append("stream_options") }
+        if !capThink { remembered.append("推理开关") }
+        if !remembered.isEmpty {
+            emitTrace(reqId, "沿用上次记忆，本次直接不带 " + remembered.joined(separator: " / "))
+        }
+
         let url = normalizeBase(baseUrl)
         // 与 Android 一致：tools / stream_options / thinking 逐个降级重试，最多四轮
         let makeBody: (RequestFlags) -> Data = { [weak self] flags in
@@ -94,9 +115,10 @@ final class ChatClient: NSObject {
         start = { [weak self] flags in
             guard let self = self else { return }
             self.sendStream(reqId: reqId, url: url, apiKey: apiKey,
-                            body: makeBody(flags), flags: flags, makeBody: start)
+                            body: makeBody(flags), flags: flags, makeBody: start,
+                            capKey: capKey, userThink: wantThinking, capThink: capThink)
         }
-        start(RequestFlags())
+        start(initial)
     }
 
     /// 取消一个正在进行的请求
@@ -200,7 +222,10 @@ final class ChatClient: NSObject {
                             apiKey: String,
                             body: Data,
                             flags: RequestFlags = RequestFlags(),
-                            makeBody: ((RequestFlags) -> Void)? = nil) {
+                            makeBody: ((RequestFlags) -> Void)? = nil,
+                            capKey: String = "",
+                            userThink: Bool = true,
+                            capThink: Bool = true) {
         guard let u = URL(string: url) else {
             emitError(reqId, "接口地址无效")
             return
@@ -220,6 +245,9 @@ final class ChatClient: NSObject {
         let state = StreamState(reqId: reqId)
         state.flags = flags
         state.retry = makeBody
+        state.capKey = capKey
+        state.userThink = userThink
+        state.capThink = capThink
         states[task.taskIdentifier] = state
         tasksById[reqId] = task
         lock.unlock()
@@ -485,6 +513,30 @@ final class ChatClient: NSObject {
         emit("window.__nativeDone(\(jsString(reqId)))")
     }
 
+    /// 回写接口能力：tools / usage 用最终值；thinking 只在用户开着时才采信接口结论
+    private func emitCaps(_ state: StreamState) {
+        guard !state.capKey.isEmpty else { return }
+        let think = state.userThink ? state.flags.thinking : state.capThink
+        let payload: [String: Any] = [
+            "key": state.capKey,
+            "tools": state.flags.tools,
+            "usage": state.flags.usage,
+            "thinking": think
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: data, encoding: .utf8) else { return }
+        emit("window.__nativeCaps(\(jsString(state.reqId)),\(json))")
+    }
+
+    /// 记忆键：接口主机名 + 模型名（与 Android `capKey`、页面 `capsKey` 保持一致）
+    static func capKey(baseUrl: String, model: String) -> String {
+        var host = baseUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let r = host.range(of: "://") { host = String(host[r.upperBound...]) }
+        if let i = host.firstIndex(of: "/") { host = String(host[..<i]) }
+        let m = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (host + "|" + m).lowercased()
+    }
+
     private func emitTest(_ reqId: String, ok: Bool, model: String, error: String) {
         emit("window.__nativeTest(\(jsString(reqId)),\(ok ? "true" : "false"),\(jsString(model)),\(jsString(error)))")
     }
@@ -647,6 +699,8 @@ extension ChatClient: URLSessionDataDelegate {
 
         flush(state: state)
         emitToolCalls(state)
+        // 本轮成功：把最终字段状态回给页面存起来（失败不记，避免把偶发故障固化）
+        emitCaps(state)
         emitDone(state.reqId)
         stopFlushTimerIfIdle()
     }

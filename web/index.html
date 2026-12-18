@@ -341,6 +341,29 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .msg.bot .file-chip{background:rgba(127,127,127,.14);border-color:var(--line);}
+/* ---------------- 附件来源（相册 / 文件） ---------------- */
+.src-sheet{
+  position:fixed;inset:0;z-index:140;display:flex;align-items:flex-end;justify-content:center;
+  padding:12px 12px calc(12px + var(--safe-b));background:rgba(0,0,0,.55);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .18s;
+}
+.src-sheet.show{opacity:1;pointer-events:auto;}
+.src-sheet .src-panel{
+  width:100%;max-width:420px;background:var(--bg-soft);border:1px solid var(--line);
+  border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5);
+  transform:translateY(16px);transition:transform .2s cubic-bezier(.4,0,.2,1);
+}
+.src-sheet.show .src-panel{transform:none;}
+.src-sheet button{
+  display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;background:none;border:0;
+  border-bottom:1px solid var(--line);color:var(--text);font-size:15px;text-align:left;
+}
+.src-sheet button:last-child{border-bottom:0;}
+.src-sheet button:active{background:var(--bg-elev);}
+.src-sheet .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.src-sheet .cancel{justify-content:center;color:var(--text-dim);font-size:14.5px;}
+
 .zoom{
   position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.92);
   display:none;align-items:center;justify-content:center;padding:16px;
@@ -387,13 +410,6 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   padding:32px 26px;text-align:center;
 }
 .lock.show{display:flex;}
-.lock .big-logo{
-  width:70px;height:70px;border-radius:23px;
-  background:linear-gradient(135deg,var(--brand),var(--brand-2));
-  display:flex;align-items:center;justify-content:center;
-  box-shadow:0 12px 36px rgba(79,124,255,.36);margin-bottom:20px;
-}
-.lock .big-logo svg{width:37px;height:37px;fill:#fff;}
 .lock h2{margin:0 0 8px;font-size:19px;font-weight:650;}
 .lock p{margin:0 0 22px;font-size:13px;color:var(--text-dim);max-width:300px;line-height:1.75;}
 .lock input{
@@ -533,34 +549,15 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .modal-actions{display:flex;gap:10px;margin-top:18px;}
 .modal-actions button{flex:1;width:auto;}
 
-/* ---------------- 附件来源（相册 / 文件） ---------------- */
-.src-sheet{
-  position:fixed;inset:0;z-index:140;display:flex;align-items:flex-end;justify-content:center;
-  padding:12px 12px calc(12px + var(--safe-b));background:rgba(0,0,0,.55);
-  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-  opacity:0;pointer-events:none;transition:opacity .18s;
-}
-.src-sheet.show{opacity:1;pointer-events:auto;}
-.src-sheet .src-panel{
-  width:100%;max-width:420px;background:var(--bg-soft);border:1px solid var(--line);
-  border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5);
-  transform:translateY(16px);transition:transform .2s cubic-bezier(.4,0,.2,1);
-}
-.src-sheet.show .src-panel{transform:none;}
-.src-sheet button{
-  display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;background:none;border:0;
-  border-bottom:1px solid var(--line);color:var(--text);font-size:15px;text-align:left;
-}
-.src-sheet button:last-child{border-bottom:0;}
-.src-sheet button:active{background:var(--bg-elev);}
-.src-sheet .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
-.src-sheet .cancel{justify-content:center;color:var(--text-dim);font-size:14.5px;}
-
 /* ---------------- 缓存信息 ---------------- */
 .cache-box{display:flex;flex-direction:column;gap:7px;padding:2px 0 2px;}
 .cache-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-dim);}
 .cache-row b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;font-family:Consolas,monospace;font-size:12.5px;}
 .cache-tip{font-size:11px;color:var(--text-faint);line-height:1.6;}
+/* 接口能力记忆的摘要（右对齐、过长省略） */
+.row-line>#capsSummary{font-size:12px;color:var(--text-dim);text-align:right;
+  max-width:56%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.row-line>#capsSummary.bad{color:#f0b45e;}
 .sec-gate{display:flex;flex-direction:column;gap:9px;align-items:center;text-align:center;padding:16px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg-soft);}
 .sec-gate[hidden]{display:none!important;}
 .sec-gate .ic{width:26px;height:26px;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.9;}
@@ -632,7 +629,15 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .tpane[hidden]{display:none;}
 .seg{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--bg-soft);border:1px solid var(--line);}
 .seg button{flex:1;padding:9px;border-radius:9px;font-size:13px;color:var(--text-dim);}
-.seg button.on{background:rgba(79,124,255,.18);color:var(--text);font-weight:600;}
+.seg button.on{
+  background:rgba(79,124,255,.24);color:#fff;font-weight:600;
+  box-shadow:inset 0 0 0 1px rgba(79,124,255,.55);
+}
+/* 浅色主题：白字在浅蓝底上不够看，改用品牌色文字 */
+html[data-theme="light"] .seg button.on{
+  background:rgba(79,124,255,.13);color:var(--brand);
+  box-shadow:inset 0 0 0 1px rgba(79,124,255,.45);
+}
 .tools .field textarea{min-height:96px;background:var(--bg-soft);}
 .tools .field label .tip{max-width:56%;}
 .tools .field input[type=text],.tools .field input[type=password],.tools .field select{background:var(--bg-soft);}
@@ -832,7 +837,12 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
             <span>允许模型调用本地工具</span>
             <label class="switch"><input type="checkbox" id="toolsEnabled"><i></i></label>
           </div>
-          <div class="cache-tip">开启后请求会带上 5 个工具：当前时间、数学计算、列出附件、读取附件、生成二维码。接口不支持时会自动去掉 tools 重试一次。</div>
+          <div class="cache-tip">开启后请求会带上 5 个工具：当前时间、数学计算、列出附件、读取附件、生成二维码。接口不支持时会自动去掉 tools 重试，并把结果记下来。</div>
+          <div class="row-line" style="margin-top:8px">
+            <span>接口能力记忆</span>
+            <span class="tip" id="capsSummary">暂无</span>
+          </div>
+          <div class="cache-tip" id="capsDetail">这家接口不认的字段会被记住，下次同一接口直接按记下的组合发，省掉那一次重试。</div>
         </div>
 
         <!-- 第 2 页：安全验证 -->
@@ -875,6 +885,8 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
           </div>
           <div class="cache-tip">清除缓存只删除临时文件和网页缓存，聊天记录、模型配置都会保留。</div>
           <button class="btn-clear" id="btnClearCache">清除缓存</button>
+          <div class="cache-tip" style="margin-top:10px">接口能力记忆记录每个接口不认的字段（如不认 tools），关闭后下次请求会重新试一遍。当前共 <b id="capsCount">0</b> 条。</div>
+          <button class="btn-ghost" id="btnClearCaps">清除能力记忆</button>
         </div>
 
         <button class="btn-primary" id="btnDone" style="margin-top:4px">完成</button>
@@ -965,9 +977,6 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 
 <!-- 锁屏 -->
 <div class="lock" id="lock">
-  <div class="big-logo">
-    <svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.9-5 4.8 1.3 6.8L12 17.6 5.9 20.8 7.2 14l-5-4.8 6.9-.9z"/></svg>
-  </div>
   <h2>身份验证</h2>
   <p>请输入 Authenticator 里 <b>Index</b> 的 6 位验证码</p>
   <input id="otpInput" type="tel" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
@@ -1239,7 +1248,7 @@ const LS_THEME= "comate.theme.v1";
 const LS_CFG  = "comate.cfg.v1";
 const LS_DRAFT= "comate.drafts.v1";
 
-const APP_VERSION = "1.3.7";
+const APP_VERSION = "1.3.8";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -1348,6 +1357,9 @@ const NativeChat = (function(){
     const h = handlers.get(id); if(!h || !h.onUsage) return;
     try{ h.onUsage({ prompt: Number(prompt) || 0, completion: Number(completion) || 0,
                      total: Number(total) || ((Number(prompt) || 0) + (Number(completion) || 0)) }); }catch(e){}
+  };
+  window.__nativeCaps = function(id, json){
+    rememberCaps(json);
   };
   window.__nativeError = function(id, msg){
     const h = handlers.get(id); if(!h) return;
@@ -1497,6 +1509,61 @@ function needLock(){
 }
 
 /* ---------------- 连续输错 → 延时递增（防爆破） ---------------- */
+/* ---------------- 接口能力记忆 ---------------- */
+// 记录「这家接口不认哪个字段」（tools / stream_options / 推理开关），
+// 下次同一个接口就直接按记下的组合发，省掉那次必然 400 的重试。
+const LS_CAPS = "comate.caps.v1";
+const CAP_LABEL = { tools: "工具调用", usage: "token 用量", thinking: "推理开关" };
+
+function capsKey(baseUrl, model){
+  const h = hostOf(String(baseUrl || "").trim()).toLowerCase();
+  return (h + "|" + String(model || "").trim()).toLowerCase();
+}
+
+function loadCaps(){
+  try{
+    const o = JSON.parse(localStorage.getItem(LS_CAPS) || "null");
+    return (o && typeof o === "object") ? o : {};
+  }catch(e){ return {}; }
+}
+
+function saveCaps(map){
+  try{ localStorage.setItem(LS_CAPS, JSON.stringify(map || {})); }catch(e){}
+}
+
+/* 取这个接口的记忆；没有就返回 null（首次请求走完整字段） */
+function capsFor(baseUrl, model){
+  if(!baseUrl) return null;
+  const all = loadCaps();
+  const c = all[capsKey(baseUrl, model)];
+  if(!c) return null;
+  return { tools: c.tools !== false, usage: c.usage !== false, thinking: c.thinking !== false };
+}
+
+/* 原生回报本次的最终字段状态：记下来，下次直接用 */
+function rememberCaps(json){
+  try{
+    const d = JSON.parse(String(json || "null"));
+    if(!d || !d.key) return;
+    const all = loadCaps();
+    const prev = all[d.key] || null;
+    const next = { tools: d.tools !== false, usage: d.usage !== false, thinking: d.thinking !== false };
+    const changed = !prev || prev.tools !== next.tools || prev.usage !== next.usage || prev.thinking !== next.thinking;
+    all[d.key] = next;
+    saveCaps(all);
+    // 设置页开着时同步刷新一下摘要
+    if(changed && $("capsSummary")) refreshCapsInfo();
+  }catch(e){}
+}
+/* 一条记忆里被剔除的字段，用中文列出来 */
+function capsOffText(c){
+  const off = [];
+  if(c.tools === false) off.push(CAP_LABEL.tools);
+  if(c.usage === false) off.push(CAP_LABEL.usage);
+  if(c.thinking === false) off.push(CAP_LABEL.thinking);
+  return off.join("、");
+}
+
 const LS_FAIL   = "comate.fail.v1";
 const FAIL_FREE = 5;        // 前 5 次不延时
 const FAIL_BASE = 30000;    // 第 5 次起 30 秒
@@ -2308,6 +2375,7 @@ function msgHTML(m, isLast){
     <div class="bubble">${inner}${footer}</div>
   </div>`;
 }
+
 
 /* ================= 签名有效期（iOS 原生注入 window.__iosSigning） ================= */
 function signingHTML(){
@@ -3429,6 +3497,9 @@ function buildPayload(session, bot, withTools){
     messages: messages,
   };
   if(withTools) payload.tools = TOOL_DEFS;
+  // 这家接口以前学到的能力记得：native 侧直接跳过不认的字段，不再拿 400 试错
+  const caps = capsFor(cfg.base_url, cfg.model);
+  if(caps) payload.caps = caps;
   return payload;
 }
 
@@ -3841,7 +3912,9 @@ setInterval(function(){
 
 /* 代码复制 / 消息复制 / 建议 / 片段选择 */
 document.addEventListener("click", async (e)=>{
-  const seg = e.target.closest("[data-seg]");
+  // 只处理「部分复制」里的句子片段；工作台的 .seg 按钮同样带 data-seg，
+  // 不能在这里一起 toggle，否则会把刚加上的选中态立刻取消。
+  const seg = e.target.closest(".sel-seg[data-seg]");
   if(seg){
     seg.classList.toggle("on");
     const panel = seg.closest(".sel-panel");
@@ -4297,6 +4370,35 @@ function refreshCacheInfo(){
   const d = $("cacheDisk"), l = $("cacheLocal");
   if(d) d.textContent = fmtBytes(diskSize());
   if(l) l.textContent = fmtBytes(localSize());
+  refreshCapsInfo();
+}
+
+/* 设置页：当前配置的接口记了哪些不认的字段 */
+function refreshCapsInfo(){
+  const cfg = getCfg();
+  const all = loadCaps();
+  const n = Object.keys(all).length;
+  const cnt = $("capsCount");
+  if(cnt) cnt.textContent = String(n);
+
+  const sum = $("capsSummary"), tip = $("capsDetail");
+  if(!sum) return;
+  const c = capsFor(cfg.base_url, cfg.model);
+  if(!c){
+    sum.textContent = "暂无";
+    sum.classList.remove("bad");
+    if(tip) tip.textContent = "这家接口不认的字段会被记住，下次同一接口直接按记下的组合发，省掉那一次重试。";
+    return;
+  }
+  const off = capsOffText(c);
+  sum.textContent = off ? ("不含 " + off) : "字段全支持";
+  sum.classList.toggle("bad", !!off);
+  if(tip){
+    const host = hostOf(cfg.base_url) || "当前接口";
+    tip.textContent = off
+      ? (host + " 曾对这些字段报错，已固定不发送：" + off + "。")
+      : (host + " 各项字段均可正常使用。");
+  }
 }
 
 async function doClearCache(){
@@ -4325,6 +4427,22 @@ async function doClearCache(){
   }, 260);
 }
 $("btnClearCache").addEventListener("click", doClearCache);
+
+/* 清除能力记忆：下次请求回到完整字段，重新试一遍 */
+async function doClearCaps(){
+  const n = Object.keys(loadCaps()).length;
+  if(!n){ toast("还没有记录"); return; }
+  const ok = await confirmDialog({
+    title: "清除能力记忆",
+    message: "将清除 " + n + " 条接口记录。之后请求会重新带上全部字段，各接口可能多一次失败重试。",
+    confirmText: "清除"
+  });
+  if(!ok) return;
+  saveCaps({});
+  refreshCapsInfo();
+  toast("能力记忆已清除");
+}
+$("btnClearCaps").addEventListener("click", doClearCaps);
 
 /* ================= 安全验证（Authenticator） ================= */
 function renderQr(uri){
