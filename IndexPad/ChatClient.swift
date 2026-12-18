@@ -16,7 +16,7 @@ final class ChatClient: NSObject {
     static let shared = ChatClient()
 
     private static let userAgent =
-        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.1"
+        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.7"
 
     private var session: URLSession!
     private let lock = NSLock()
@@ -30,6 +30,13 @@ final class ChatClient: NSObject {
 
     // MARK: - 状态
 
+    /// 单次请求里允许逐级去掉的参数（接口不认时降级重试）
+    struct RequestFlags {
+        var usage = true
+        var thinking = true
+        var tools = true
+    }
+
     private final class StreamState {
         let reqId: String
         var buffer = Data()
@@ -38,8 +45,10 @@ final class ChatClient: NSObject {
         var httpStatus = 0
         var errorBody = ""
         var fatalError: String?
-        var usageRetried = false
-        var retry: (() -> Void)?
+        var flags = RequestFlags()
+        var retry: ((RequestFlags) -> Void)?
+        /// 流式 tool_calls：按 index 拼 name / arguments
+        var toolCalls: [Int: (name: String, args: String)] = [:]
 
         init(reqId: String) { self.reqId = reqId }
     }
@@ -70,15 +79,24 @@ final class ChatClient: NSObject {
         let systemPrompt = (payload["system_prompt"] as? String) ?? ""
         let temperature = (payload["temperature"] as? Double) ?? 0.7
         let messages = (payload["messages"] as? [[String: Any]]) ?? []
+        let tools = (payload["tools"] as? [[String: Any]]) ?? []
+        // 页面上的「请求时开启推理」开关（1.3.7）
+        let wantThinking = (payload["thinking"] as? Bool) ?? true
 
         let url = normalizeBase(baseUrl)
-        let makeBody: (Bool) -> Data = { [weak self] withUsage in
+        // 与 Android 一致：tools / stream_options / thinking 逐个降级重试，最多四轮
+        let makeBody: (RequestFlags) -> Data = { [weak self] flags in
             self?.buildBody(model: model, system: systemPrompt, messages: messages,
-                            temperature: temperature, withUsage: withUsage) ?? Data()
+                            temperature: temperature, tools: tools,
+                            flags: flags, wantThinking: wantThinking) ?? Data()
         }
-
-        sendStream(reqId: reqId, url: url, apiKey: apiKey, body: makeBody(true),
-                   makeBody: makeBody)
+        var start: ((RequestFlags) -> Void)!
+        start = { [weak self] flags in
+            guard let self = self else { return }
+            self.sendStream(reqId: reqId, url: url, apiKey: apiKey,
+                            body: makeBody(flags), flags: flags, makeBody: start)
+        }
+        start(RequestFlags())
     }
 
     /// 取消一个正在进行的请求
@@ -181,7 +199,8 @@ final class ChatClient: NSObject {
                             url: String,
                             apiKey: String,
                             body: Data,
-                            makeBody: ((Bool) -> Data)? = nil) {
+                            flags: RequestFlags = RequestFlags(),
+                            makeBody: ((RequestFlags) -> Void)? = nil) {
         guard let u = URL(string: url) else {
             emitError(reqId, "接口地址无效")
             return
@@ -199,14 +218,8 @@ final class ChatClient: NSObject {
 
         lock.lock()
         let state = StreamState(reqId: reqId)
-        if let makeBody = makeBody {
-            // 中转站不认 stream_options 时，去掉该字段重试一次
-            state.retry = { [weak self] in
-                guard let self = self else { return }
-                self.sendStream(reqId: reqId, url: url, apiKey: apiKey,
-                                body: makeBody(false), makeBody: nil)
-            }
-        }
+        state.flags = flags
+        state.retry = makeBody
         states[task.taskIdentifier] = state
         tasksById[reqId] = task
         lock.unlock()
@@ -219,7 +232,9 @@ final class ChatClient: NSObject {
                            system: String,
                            messages: [[String: Any]],
                            temperature: Double,
-                           withUsage: Bool) -> Data {
+                           tools: [[String: Any]],
+                           flags: RequestFlags,
+                           wantThinking: Bool) -> Data {
         var out: [[String: Any]] = []
         let sys = system.trimmingCharacters(in: .whitespacesAndNewlines)
         if !sys.isEmpty {
@@ -227,7 +242,8 @@ final class ChatClient: NSObject {
         }
         for m in messages {
             var item: [String: Any] = [:]
-            item["role"] = (m["role"] as? String) ?? "user"
+            let role = (m["role"] as? String) ?? "user"
+            item["role"] = role
             // 多模态：content 为数组时原样透传（文本 + image_url）
             if let arr = m["content"] as? [[String: Any]] {
                 item["content"] = arr
@@ -235,6 +251,16 @@ final class ChatClient: NSObject {
                 item["content"] = s
             } else {
                 item["content"] = ""
+            }
+            // function calling：assistant 的 tool_calls、tool 的结果回填
+            if let tcs = m["tool_calls"] as? [[String: Any]], !tcs.isEmpty {
+                item["tool_calls"] = tcs
+            }
+            if let tcid = m["tool_call_id"] as? String, !tcid.isEmpty {
+                item["tool_call_id"] = tcid
+            }
+            if role == "tool", let name = m["name"] as? String, !name.isEmpty {
+                item["name"] = name
             }
             out.append(item)
         }
@@ -245,10 +271,65 @@ final class ChatClient: NSObject {
             "stream": true,
             "temperature": temperature
         ]
-        if withUsage {
+        if wantThinking && flags.thinking {
+            Self.applyThinking(&body, model: model)
+        }
+        if flags.usage {
             body["stream_options"] = ["include_usage": true]
         }
+        if flags.tools && !tools.isEmpty {
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        }
         return (try? JSONSerialization.data(withJSONObject: body, options: [])) ?? Data()
+    }
+
+    /// 各厂商的推理开关字段不一样，按模型名挑一个塞进请求体（与 Android `applyThinking` 一致）
+    private static func applyThinking(_ body: inout [String: Any], model: String) {
+        let m = model.lowercased()
+        // 模型自带推理的不加
+        if m.contains("reasoner") || m.contains("thinking") || m.contains("deepseek")
+            || m.hasPrefix("o1") || m.hasPrefix("o3") || m.hasPrefix("o4") || m.contains("qwq") {
+            return
+        }
+        if m.contains("gpt-5") || m.contains("gpt5") || m.contains("gemini") {
+            body["reasoning_effort"] = "medium"
+            return
+        }
+        if m.contains("claude") || m.contains("anthropic") {
+            body["thinking"] = ["type": "enabled", "budget_tokens": 2048]
+            return
+        }
+        if m.contains("glm") || m.contains("chatglm") || m.contains("zhipu")
+            || m.contains("kimi") || m.contains("moonshot")
+            || m.contains("doubao") || m.contains("seed") || m.contains("ark")
+            || m.contains("hunyuan") || m.contains("step") || m.contains("minimax") {
+            body["thinking"] = ["type": "enabled"]
+            return
+        }
+        // Qwen / 硅基流动 / vLLM 等走 OpenAI 兼容扩展
+        body["enable_thinking"] = true
+    }
+
+    private static func badFlag(_ text: String, mentions: [String]) -> Bool {
+        let t = text.lowercased()
+        let hit = mentions.contains { t.contains($0) }
+        let bad = ["not support", "unsupported", "invalid", "unknown", "unrecognized",
+                   "unexpected", "extra", "400"].contains { t.contains($0) }
+        return hit && bad
+    }
+
+    private static func toolsUnsupported(_ text: String) -> Bool {
+        badFlag(text, mentions: ["tools", "tool_choice", "function calling", "functions"])
+    }
+
+    private static func thinkingUnsupported(_ text: String) -> Bool {
+        badFlag(text, mentions: ["thinking", "reasoning", "enable_thinking"])
+    }
+
+    private static func usageUnsupported(_ text: String) -> Bool {
+        let t = text.lowercased()
+        return t.contains("stream_option") || t.contains("include_usage")
     }
 
     // MARK: - 行解析
@@ -286,6 +367,7 @@ final class ChatClient: NSObject {
             let content = (deltaDict["content"] as? String) ?? ""
             let reasoning = (deltaDict["reasoning_content"] as? String)
                 ?? (deltaDict["reasoning"] as? String) ?? ""
+            accumulateToolCalls(deltaDict["tool_calls"] as? [[String: Any]], state: state)
             if !content.isEmpty || !reasoning.isEmpty {
                 // pendingDelta 会被主队列的 flush 读取，统一加锁
                 lock.lock()
@@ -363,6 +445,40 @@ final class ChatClient: NSObject {
 
     private func emitError(_ reqId: String, _ message: String) {
         emit("window.__nativeError(\(jsString(reqId)),\(jsString(message)))")
+    }
+
+    private func emitTrace(_ reqId: String, _ text: String, bad: Bool = false) {
+        emit("window.__nativeTrace(\(jsString(reqId)),\(jsString(text)),\(bad ? "true" : "false"))")
+    }
+
+    /// 流式 tool_calls 按 index 拼 name / arguments（App 只展示，不执行）
+    private func accumulateToolCalls(_ calls: [[String: Any]]?, state: StreamState) {
+        guard let calls = calls, !calls.isEmpty else { return }
+        lock.lock()
+        for call in calls {
+            let idx = (call["index"] as? Int) ?? 0
+            var entry = state.toolCalls[idx] ?? (name: "", args: "")
+            if let fn = call["function"] as? [String: Any] {
+                if let n = fn["name"] as? String, !n.isEmpty { entry.name = n }
+                if let a = fn["arguments"] as? String { entry.args += a }
+            }
+            state.toolCalls[idx] = entry
+        }
+        lock.unlock()
+    }
+
+    private func emitToolCalls(_ state: StreamState) {
+        lock.lock()
+        let entries = state.toolCalls.keys.sorted().compactMap { state.toolCalls[$0] }
+        state.toolCalls.removeAll()
+        lock.unlock()
+        guard !entries.isEmpty else { return }
+        let arr: [[String: Any]] = entries.map { (entry: (name: String, args: String)) -> [String: Any] in
+            return ["name": entry.name, "args": entry.args]
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: arr),
+              let json = String(data: data, encoding: .utf8) else { return }
+        emit("window.__nativeTools(\(jsString(state.reqId)),\(json))")
     }
 
     private func emitDone(_ reqId: String) {
@@ -492,13 +608,29 @@ extension ChatClient: URLSessionDataDelegate {
             stopFlushTimerIfIdle()
             return
         }
-        // HTTP 状态异常
+        // HTTP 状态异常：tools → thinking → stream_options 逐个去掉重试
         if state.httpStatus != 0 && !(200..<300).contains(state.httpStatus) {
             let message = Self.errorMessage(state.errorBody, code: state.httpStatus)
-            let lower = message.lowercased()
-            if !state.usageRetried && (lower.contains("stream_option") || lower.contains("include_usage")) {
-                state.usageRetried = true
-                state.retry?()
+            let raw = state.errorBody.isEmpty ? message : state.errorBody
+            var flags = state.flags
+            if flags.tools && Self.toolsUnsupported(raw) {
+                flags.tools = false
+                emitTrace(state.reqId, "接口不支持工具调用参数，已去掉 tools 重试")
+                state.retry?(flags)
+                stopFlushTimerIfIdle()
+                return
+            }
+            if flags.thinking && Self.thinkingUnsupported(raw) {
+                flags.thinking = false
+                emitTrace(state.reqId, "接口不认推理开关，已自动去掉重试")
+                state.retry?(flags)
+                stopFlushTimerIfIdle()
+                return
+            }
+            if flags.usage && Self.usageUnsupported(raw) {
+                flags.usage = false
+                emitTrace(state.reqId, "接口不认 token 用量扩展，已自动去掉并重试")
+                state.retry?(flags)
                 stopFlushTimerIfIdle()
                 return
             }
@@ -514,6 +646,7 @@ extension ChatClient: URLSessionDataDelegate {
         }
 
         flush(state: state)
+        emitToolCalls(state)
         emitDone(state.reqId)
         stopFlushTimerIfIdle()
     }

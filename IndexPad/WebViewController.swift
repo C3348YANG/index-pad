@@ -130,30 +130,124 @@ final class WebViewController: UIViewController {
         var items: [(index: Int, name: String, image: UIImage)] = []
     }
 
-    fileprivate func deliverPickedImages(_ images: [(name: String, image: UIImage)]) {
-        guard let webView = webView else { return }
-        var payload: [[String: Any]] = []
-        for item in images {
-            guard let full = downscale(item.image, maxSide: 1600),
-                  let jpeg = full.jpegData(compressionQuality: 0.85) else { continue }
-            var entry: [String: Any] = [
-                "name": item.name,
-                "dataUrl": "data:image/jpeg;base64," + jpeg.base64EncodedString(),
-                "size": jpeg.count
-            ]
-            if let thumb = downscale(item.image, maxSide: 360),
-               let thumbData = thumb.jpegData(compressionQuality: 0.6) {
-                entry["thumb"] = "data:image/jpeg;base64," + thumbData.base64EncodedString()
+    // MARK: - 选图后的裁剪队列（对应 Android 的 showCropForNext / finishCrop / abortCrop）
+
+    /// 待裁剪的图片队列（表头那张处理完再弹下一张）
+    private var cropQueue: [(name: String, image: UIImage)] = []
+    private var cropIndex = 0
+    private var cropTotal = 0
+
+    fileprivate func startCropFlow(_ images: [(name: String, image: UIImage)]) {
+        cropQueue = images
+        cropIndex = 0
+        cropTotal = images.count
+        presentNextCrop()
+    }
+
+    private func presentNextCrop() {
+        guard !cropQueue.isEmpty else { return }
+        // 相册选择器还没完全收起时稍后再试，否则 present 会被丢掉
+        if presentedViewController != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                self?.presentNextCrop()
             }
-            payload.append(entry)
-        }
-        guard !payload.isEmpty,
-              let data = try? JSONSerialization.data(withJSONObject: payload),
-              let json = String(data: data, encoding: .utf8) else {
-            showAlert("图片读取失败，换个格式再试试")
             return
         }
-        webView.evaluateJavaScript("window.__nativePhotos && window.__nativePhotos(\(json));", completionHandler: nil)
+        let item = cropQueue[0]
+        let vc = CropViewController(image: item.image, index: cropIndex, total: cropTotal)
+        let name = item.name
+        vc.onFinish = { [weak self] cropped in
+            guard let self = self else { return }
+            self.dismiss(animated: true) {
+                self.encodeAndSend(cropped, name: name)
+                if !self.cropQueue.isEmpty { self.cropQueue.removeFirst() }
+                self.cropIndex += 1
+                self.presentNextCrop()
+            }
+        }
+        vc.onCancel = { [weak self] in
+            guard let self = self else { return }
+            self.dismiss(animated: true) {
+                self.cropQueue.removeAll()
+                self.cropIndex = 0
+                self.cropTotal = 0
+            }
+        }
+        present(vc, animated: true)
+    }
+
+    /// 裁剪（或跳过）后的图压缩并发回页面，然后由调用方继续下一张
+    private func encodeAndSend(_ image: UIImage, name: String) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self, let entry = self.encodeEntry(image, name: name) else { return }
+            let payload: [[String: Any]] = [entry]
+            DispatchQueue.main.async {
+                guard let webView = self.webView,
+                      let data = try? JSONSerialization.data(withJSONObject: payload),
+                      let json = String(data: data, encoding: .utf8) else {
+                    self.showAlert("图片读取失败，换个格式再试试")
+                    return
+                }
+                webView.evaluateJavaScript("window.__nativePhotos && window.__nativePhotos(\(json));", completionHandler: nil)
+            }
+        }
+    }
+
+    /// 与 1.3.6 一致的策略：长边 ≤ 2560 且能装进预算就用无损（PNG），装不下才退高质量 JPEG
+    private func encodeEntry(_ image: UIImage, name: String) -> [String: Any]? {
+        let maxEdge: CGFloat = 2560
+        let budget = 1_800_000
+        let w = image.size.width * image.scale
+        let h = image.size.height * image.scale
+        guard w > 0, h > 0 else { return nil }
+        var chosen: (data: Data, mime: String, w: CGFloat, h: CGFloat)?
+
+        // ① 逐级缩小找能装进预算的无损 PNG
+        for p in [1.0, 0.9, 0.8, 0.7, 0.6] {
+            guard let img = downscale(image, maxSide: maxEdge * CGFloat(p)),
+                  let png = img.pngData() else { continue }
+            if png.count <= budget {
+                chosen = (png, "image/png", img.size.width * img.scale, img.size.height * img.scale)
+                break
+            }
+        }
+        // ② 高质量 JPEG 兜底
+        if chosen == nil {
+            for q in [0.95, 0.93, 0.9] {
+                guard let img = downscale(image, maxSide: maxEdge),
+                      let jpeg = img.jpegData(compressionQuality: q) else { continue }
+                chosen = (jpeg, "image/jpeg", img.size.width * img.scale, img.size.height * img.scale)
+                if jpeg.count <= budget * 2 { break }
+            }
+        }
+        guard let picked = chosen else { return nil }
+        var entry: [String: Any] = [
+            "name": name,
+            "dataUrl": "data:\(picked.mime);base64," + picked.data.base64EncodedString(),
+            "size": picked.data.count,
+            "width": Int(picked.w.rounded()),
+            "height": Int(picked.h.rounded())
+        ]
+        if let thumb = downscale(image, maxSide: 360),
+           let thumbData = thumb.jpegData(compressionQuality: 0.7) {
+            entry["thumb"] = "data:image/jpeg;base64," + thumbData.base64EncodedString()
+        }
+        return entry
+    }
+
+    /// 把方向/缩放统一成「scale = 1、orientation = up」，后续裁剪按像素坐标算
+    static func flatten(_ image: UIImage) -> UIImage {
+        if image.imageOrientation == .up && image.scale == 1 { return image }
+        let w = image.size.width * image.scale
+        let h = image.size.height * image.scale
+        guard w > 0, h > 0 else { return image }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: w, height: h)
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     private func downscale(_ image: UIImage, maxSide: CGFloat) -> UIImage? {
@@ -386,8 +480,10 @@ extension WebViewController: PHPickerViewControllerDelegate {
             provider.loadObject(ofClass: UIImage.self) { object, _ in
                 defer { group.leave() }
                 guard let image = object as? UIImage else { return }
+                // 统一成 scale=1 / orientation=up，裁剪坐标才能直接当像素用
+                let flat = WebViewController.flatten(image)
                 lock.lock()
-                box.items.append((index: index, name: name, image: image))
+                box.items.append((index: index, name: name, image: flat))
                 lock.unlock()
             }
         }
@@ -397,7 +493,12 @@ extension WebViewController: PHPickerViewControllerDelegate {
             let ordered = box.items
                 .sorted { $0.index < $1.index }
                 .map { (name: $0.name, image: $0.image) }
-            self.deliverPickedImages(ordered)
+            guard !ordered.isEmpty else {
+                self.showAlert("图片读取失败，换个格式再试试")
+                return
+            }
+            // 逐张弹裁剪框（完成 / 跳过 / 取消），裁完再压缩回传
+            self.startCropFlow(ordered)
         }
     }
 }

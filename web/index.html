@@ -226,12 +226,21 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   padding:10px 14px calc(10px + var(--safe-b));
   border-top:1px solid var(--line);font-size:11.5px;color:var(--text-faint);
   font-variant-numeric:tabular-nums;}
-.foot-avatar{
-  width:30px;height:30px;border-radius:50%;flex:0 0 auto;
-  background:linear-gradient(135deg,var(--brand),var(--brand-2));
-  display:flex;align-items:center;justify-content:center;
-  color:#fff;font-size:12.5px;font-weight:650;
+.foot-more{
+  flex:0 0 auto;padding:5px 13px;border-radius:999px;
+  border:1px solid var(--line);background:var(--bg-soft);
+  color:var(--text-dim);font-size:11.5px;transition:.15s;
 }
+.foot-more:active{background:var(--bg-elev);transform:scale(.96);}
+.more-body{display:flex;flex-direction:column;}
+.more-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;padding:14px 4px;text-align:left;font-size:14px;color:var(--text);
+  border-bottom:1px solid var(--line);transition:.15s;
+}
+.more-item:last-child{border-bottom:none;}
+.more-item:active{background:var(--bg-elev);}
+.more-item>span{font-size:11.5px;color:var(--text-faint);}
 .foot-meta{display:flex;flex-direction:column;line-height:1.35;min-width:0;gap:1px;}
 .foot-meta b{font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .foot-meta span{font-size:10.5px;color:var(--text-faint);}
@@ -285,6 +294,13 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 #sendBtn.stop{background:#ef4444;box-shadow:0 3px 12px rgba(239,68,68,.32);}
 #sendBtn.stop svg{fill:#fff;stroke:none;width:13px;height:13px;}
 .hint{max-width:820px;margin:6px auto 0;text-align:center;font-size:11px;color:var(--text-faint);}
+.composer-foot{max-width:820px;margin:6px auto 0;display:flex;align-items:center;gap:10px;padding:0 4px;}
+.composer-foot .hint{margin:0;flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.think-mini{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-faint);cursor:pointer;}
+.think-mini:active{opacity:.7;}
+.switch.mini{width:34px;height:20px;}
+.switch.mini i::after{width:14px;height:14px;top:2px;left:2px;}
+.switch.mini input:checked+i::after{transform:translateX(14px);}
 
 /* 附件 */
 .attach-btn{
@@ -407,6 +423,7 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .drawer.show{transform:none;}
 .drawer-head{padding:16px 16px 12px;display:flex;align-items:center;justify-content:space-between;}
 .drawer-head b{font-size:14px;font-weight:650;}
+.head-acts{display:flex;align-items:center;gap:2px;margin-left:auto;}
 .drawer-body{flex:1;overflow-y:auto;padding:4px 10px 16px;}
 .sess-item{
   display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:11px;
@@ -707,14 +724,11 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
       <span id="modelLabel">本地 · 未配置<i class="arrow"></i></span>
     </button>
   </div>
-  <button class="icon-btn" id="btnTools" aria-label="创作工作台">
-    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+  <button class="icon-btn" id="btnExport" aria-label="导出对话" title="导出 Markdown">
+    <svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>
   </button>
-  <button class="icon-btn" id="btnTheme" aria-label="切换主题">
-    <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
-  </button>
-  <button class="icon-btn" id="btnSettings" aria-label="设置">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+  <button class="icon-btn" id="btnNewChatTop" aria-label="新对话" title="新对话">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
   </button>
 </header>
 
@@ -733,7 +747,13 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
       <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
     </button>
   </div>
-  <div class="hint" id="hint">本机直连模型接口 · 支持图片与文件</div>
+  <div class="composer-foot">
+    <span class="hint" id="hint">本机直连模型接口 · 支持图片与文件</span>
+    <label class="think-mini" title="请求时开启推理：按模型名自动选字段，接口不认时自动去掉重试">
+      <span>推理</span>
+      <span class="switch mini"><input type="checkbox" id="thinkEnabled"><i></i></span>
+    </label>
+  </div>
 </div>
 
 </div><!-- /app-main -->
@@ -748,9 +768,11 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
       </span>
       <b>Index</b>
     </div>
-    <button class="icon-btn side-close" id="btnCloseDrawer" aria-label="关闭">
-      <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-    </button>
+    <div class="head-acts">
+      <button class="icon-btn side-close" id="btnCloseDrawer" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
   </div>
   <button class="new-chat-btn" id="btnNewChat"><span class="nc-plus">＋</span>新对话</button>
   <div class="side-search">
@@ -759,7 +781,7 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
   </div>
   <div class="drawer-body" id="sessList"></div>
   <div class="drawer-foot" id="appUptime">
-    <div class="foot-avatar">I</div>
+    <button class="foot-more" id="btnMore" aria-label="更多">更多</button>
     <div class="foot-meta">
       <b id="footModel">未配置</b>
       <span id="footUptime">已运行 00:00:00</span>
@@ -893,6 +915,50 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
         <button class="btn-ghost" id="btnBackList">返回列表</button>
       </div>
 
+    </div>
+  </div>
+</div>
+
+<!-- 更多 -->
+<div class="sheet" id="moreSheet">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <b>更多</b>
+      <button class="icon-btn" id="btnCloseMore" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="more-body">
+        <button class="more-item" id="moreTools">创作工作台<span>图片编辑 · 文档生成</span></button>
+        <button class="more-item" id="moreTheme">深色模式<span id="moreThemeState">当前：深色</span></button>
+        <button class="more-item" id="moreSettings">设置<span>模型 · 安全 · 缓存</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 导出对话 -->
+<div class="sheet" id="exportSheet">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <b>导出对话</b>
+      <button class="icon-btn" id="btnCloseExport" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>文件名 <span class="tip" id="expTip">保存到 下载/Index</span></label>
+        <input type="text" id="expName" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Markdown 预览 <span class="tip" id="expMeta"></span></label>
+        <textarea id="expPreview" readonly spellcheck="false" style="height:34vh;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;resize:none"></textarea>
+      </div>
+      <div class="cache-tip">只导出对话正文：标题、列表、引用原样保留，思考过程以引用块呈现，工具调用不写进文件。</div>
+      <button class="btn-primary" id="btnExpSave">保存为 .md 文件</button>
+      <button class="btn-ghost" id="btnExpShare">分享给其他应用</button>
     </div>
   </div>
 </div>
@@ -1173,7 +1239,7 @@ const LS_THEME= "comate.theme.v1";
 const LS_CFG  = "comate.cfg.v1";
 const LS_DRAFT= "comate.drafts.v1";
 
-const APP_VERSION = "1.3.5";
+const APP_VERSION = "1.3.7";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -1428,6 +1494,73 @@ function needLock(){
   const h = Number(S.lock.interval || 0);
   if(h <= 0) return true;                       // 每次打开都验证
   return Date.now() - S.unlockAt > h * 3600 * 1000;
+}
+
+/* ---------------- 连续输错 → 延时递增（防爆破） ---------------- */
+const LS_FAIL   = "comate.fail.v1";
+const FAIL_FREE = 5;        // 前 5 次不延时
+const FAIL_BASE = 30000;    // 第 5 次起 30 秒
+const FAIL_MAX  = 300000;   // 封顶 5 分钟
+let failState = { n: 0, until: 0 };
+
+function loadFail(){
+  try{
+    const o = JSON.parse(localStorage.getItem(LS_FAIL) || "null");
+    if(o && typeof o === "object"){
+      failState.n = Math.max(0, Number(o.n) || 0);
+      failState.until = Number(o.until) || 0;
+    }
+  }catch(e){ failState = { n: 0, until: 0 }; }
+}
+function saveFail(){
+  try{ localStorage.setItem(LS_FAIL, JSON.stringify(failState)); }catch(e){}
+}
+function failLeft(){ return Math.max(0, (Number(failState.until) || 0) - Date.now()); }
+
+/** 记一次输错，返回还需要等待的毫秒数（0 表示还能继续试） */
+function failHit(){
+  failState.n = (Number(failState.n) || 0) + 1;
+  if(failState.n >= FAIL_FREE){
+    const ms = Math.min(FAIL_MAX, FAIL_BASE * Math.pow(2, failState.n - FAIL_FREE));
+    failState.until = Date.now() + ms;
+  }
+  saveFail();
+  return failLeft();
+}
+function failReset(){
+  if(failState.n || failState.until){ failState = { n: 0, until: 0 }; saveFail(); }
+}
+function fmtLeft(ms){
+  const t = Math.max(1, Math.ceil(ms / 1000));
+  return t >= 60 ? (Math.floor(t / 60) + " 分 " + (t % 60) + " 秒") : (t + " 秒");
+}
+/** 冷却中：按钮置灰并倒计时；返回 true 表示现在不允许再试 */
+function failBlocked(btn, st){
+  if(!btn || !st) return false;
+  if(failLeft() <= 0){
+    // 冷却已过（例如熄屏期间走完），把按钮恢复回来
+    if(btn._failTimer){ clearInterval(btn._failTimer); btn._failTimer = null; }
+    btn.disabled = false;
+    return false;
+  }
+  if(btn._failTimer) clearInterval(btn._failTimer);
+  const tick = function(){
+    const left = failLeft();
+    if(left <= 0){
+      clearInterval(btn._failTimer);
+      btn._failTimer = null;
+      btn.disabled = false;
+      st.className = "status-line";
+      st.textContent = "";
+      return;
+    }
+    st.className = "status-line err";
+    st.textContent = "尝试次数过多，请 " + fmtLeft(left) + "后再试";
+  };
+  btn.disabled = true;
+  tick();
+  btn._failTimer = setInterval(tick, 500);
+  return true;
 }
 
 function otpauthUri(secret){
@@ -2303,39 +2436,117 @@ function readTextFile(file){
   });
 }
 
-/* 压缩到长边 maxDim，输出 JPEG base64，避免多模态请求体过大 */
-function compressImage(file, maxDim, quality){
-  maxDim = maxDim || 1400;
-  quality = quality || 0.85;
+/* ============ 图片压缩：能无损就无损 ============
+   1.3.6 起不再统一转 JPEG 0.85，改为「原图直传 → 无损重编码 → 高质量 JPEG 兜底」：
+   · 原图直传：长边 ≤ 2560 且 ≤ 1.8 MB 时一个像素都不动
+   · 无损重编码：PNG / 无损 WebP（Chrome 里 quality=1 即无损）
+   · 装不下才退 JPEG 95 / 92 / 88（白底）
+   Android 端选图由原生解码（ImagePrep），这条链路主要给浏览器 / 兜底用。 */
+const IMG_MAX_EDGE = 2560;
+const IMG_BUDGET = 1800 * 1024;
+
+function isHeifFile(file){
+  return /^image\/(heic|heif|hevc|heix|avif)$/i.test(file.type || "") ||
+         /\.(heic|heif|avif)$/i.test(file.name || "");
+}
+
+function dataUrlBytes(url){
+  const s = String(url || "");
+  const i = s.indexOf(",");
+  return i < 0 ? 0 : Math.floor((s.length - i - 1) * 3 / 4);
+}
+
+function canvasLossless(cv){
+  const png = cv.toDataURL("image/png");
+  let best = png, bestMime = "image/png";
+  try{
+    const webp = cv.toDataURL("image/webp", 1);      // quality=1 → 无损
+    if(webp && webp.indexOf("data:image/webp") === 0 && webp.length < png.length){
+      best = webp; bestMime = "image/webp";
+    }
+  }catch(e){}
+  return { dataUrl: best, mime: bestMime };
+}
+
+function drawScaled(img, w, h, white){
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d");
+  try{ ctx.imageSmoothingQuality = "high"; }catch(e){}
+  if(white){ ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h); }
+  ctx.drawImage(img, 0, 0, w, h);
+  return cv;
+}
+
+function compressImage(file){
   return new Promise(function(resolve, reject){
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = function(){
       try{
-        let w = img.naturalWidth || img.width;
-        let h = img.naturalHeight || img.height;
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
         if(!w || !h) throw new Error("empty");
-        const scale = Math.min(1, maxDim / Math.max(w, h));
-        const dw = Math.max(1, Math.round(w * scale));
-        const dh = Math.max(1, Math.round(h * scale));
 
-        const cv = document.createElement("canvas");
-        cv.width = dw; cv.height = dh;
-        const ctx = cv.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, dw, dh);
-        ctx.drawImage(img, 0, 0, dw, dh);
-        const dataUrl = cv.toDataURL("image/jpeg", quality);
+        const fit = Math.min(1, IMG_MAX_EDGE / Math.max(w, h));
+        const baseW = Math.max(1, Math.round(w * fit));
+        const baseH = Math.max(1, Math.round(h * fit));
 
-        const tw = Math.min(320, dw);
-        const th = Math.max(1, Math.round(tw * dh / dw));
-        const tv = document.createElement("canvas");
-        tv.width = tw; tv.height = th;
-        tv.getContext("2d").drawImage(img, 0, 0, tw, th);
-        const thumb = tv.toDataURL("image/jpeg", 0.72);
+        // ① 原图直传
+        if(fit === 1 && !isHeifFile(file) && file.size <= IMG_BUDGET &&
+           /^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type || "")){
+          const fr = new FileReader();
+          fr.onload = function(){
+            URL.revokeObjectURL(url);
+            resolve({ dataUrl: String(fr.result || ""), thumb: "", width: w, height: h,
+                      bytes: file.size, mode: "original" });
+          };
+          fr.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("read")); };
+          fr.readAsDataURL(file);
+          return;
+        }
+
+        // ② 逐级缩小，找能装进预算的无损编码
+        let out = null;
+        for(const p of [1, 0.9, 0.8, 0.7, 0.6]){
+          const cw = Math.max(1, Math.round(baseW * p));
+          const ch = Math.max(1, Math.round(baseH * p));
+          const enc = canvasLossless(drawScaled(img, cw, ch, false));
+          const bytes = dataUrlBytes(enc.dataUrl);
+          if(bytes <= IMG_BUDGET){
+            out = { dataUrl: enc.dataUrl, width: cw, height: ch, bytes: bytes, mode: "lossless" };
+            break;
+          }
+        }
+
+        // ③ 高质量 JPEG 兜底
+        if(!out){
+          let smallest = null;
+          for(const p of [1, 0.85, 0.7]){
+            const cw = Math.max(1, Math.round(baseW * p));
+            const ch = Math.max(1, Math.round(baseH * p));
+            const cv = drawScaled(img, cw, ch, true);
+            for(const q of [0.95, 0.93, 0.9]){
+              const dataUrl = cv.toDataURL("image/jpeg", q);
+              const bytes = dataUrlBytes(dataUrl);
+              if(!smallest || bytes < smallest.bytes){
+                smallest = { dataUrl: dataUrl, width: cw, height: ch, bytes: bytes, mode: "high" };
+              }
+              if(bytes <= IMG_BUDGET * 2) break;
+            }
+            if(smallest && smallest.bytes <= IMG_BUDGET * 2) break;
+          }
+          out = smallest;
+        }
+        if(!out) throw new Error("encode");
+
+        // 缩略图只用于预览
+        const tw = Math.min(360, out.width);
+        const th = Math.max(1, Math.round(tw * out.height / out.width));
+        out.thumb = drawScaled(img, tw, th, true).toDataURL("image/jpeg", 0.8);
 
         URL.revokeObjectURL(url);
-        resolve({ dataUrl: dataUrl, thumb: thumb });
+        resolve(out);
       }catch(e){
         URL.revokeObjectURL(url);
         reject(e);
@@ -2345,6 +2556,47 @@ function compressImage(file, maxDim, quality){
     img.src = url;
   });
 }
+
+/* ============ Android 原生选图 / 截屏 ============ */
+function nativeImagePicker(){
+  try{
+    return (window.AndroidChat && typeof window.AndroidChat.pickImages === "function")
+      ? window.AndroidChat : null;
+  }catch(e){ return null; }
+}
+
+/* 原生回传的一张图（已解码 + 尽量无损压缩） */
+window.__androidPhotos = function(json){
+  let item = null;
+  try{ item = JSON.parse(json || "null"); }catch(e){ item = null; }
+  if(!item || !item.dataUrl) return;
+  if(pending.length >= MAX_ATTACH){ toast("最多 " + MAX_ATTACH + " 个附件"); return; }
+  pending.push({
+    kind: "image",
+    name: item.name || "image.png",
+    dataUrl: item.dataUrl,
+    thumb: item.thumb || item.dataUrl,
+    size: item.bytes || dataUrlBytes(item.dataUrl),
+    mode: item.mode || "",
+    width: item.width || 0,
+    height: item.height || 0
+  });
+  renderPending();
+  autoGrow();
+  const dim = (item.width && item.height) ? item.width + "×" + item.height + " · " : "";
+  const tip = item.mode === "original" ? "已添加原图"
+            : item.mode === "lossless" ? "已添加（无损压缩）"
+            : "已添加（高质量有损压缩）";
+  toast(tip + " · " + dim + fmtBytes(item.bytes || 0));
+};
+window.__androidPickError = function(msg){
+  toast(msg || "图片处理失败");
+};
+window.__androidPickDone = function(){
+  pendingBusy = Math.max(0, pendingBusy - 1);
+  renderPending();
+  autoGrow();
+};
 
 async function addFiles(files){
   const list = Array.from(files || []);
@@ -2359,9 +2611,11 @@ async function addFiles(files){
       renderPending();
       try{
         const r = await compressImage(file);
-        pending.push({ kind:"image", name:file.name || "image.jpg", dataUrl:r.dataUrl, thumb:r.thumb, size:r.dataUrl.length });
+        pending.push({ kind:"image", name:file.name || "image.jpg", dataUrl:r.dataUrl,
+                       thumb:r.thumb || r.dataUrl, size:r.bytes || dataUrlBytes(r.dataUrl),
+                       mode:r.mode || "", width:r.width || 0, height:r.height || 0 });
       }catch(e){
-        toast("图片处理失败：" + (file.name || ""));
+        toast(isHeifFile(file) ? "这个环境解不了 HEIF 照片，用 App 内的相册添加" : "图片处理失败：" + (file.name || ""));
       }
       pendingBusy--;
       renderPending();
@@ -2435,7 +2689,19 @@ if(srcSheet){
 $("attachBtn").addEventListener("click", function(){
   if(busyHere()){ toast("生成中，先停止再添加附件"); return; }
   // iPad / iPhone：先问相册还是文件，相册走原生 PHPicker
-  if(iosHandler()){ openSrcSheet(); return; }
+  if(iosHandler() && !nativeImagePicker()){ openSrcSheet(); return; }
+  // Android：走原生「相册 / 截图 / 文件」，图片由原生解码（支持 HEIF）并尽量无损压缩
+  if(nativeImagePicker()){
+    pendingBusy++;
+    renderPending();
+    try{
+      window.AndroidChat.pickImages();
+    }catch(e){
+      pendingBusy = Math.max(0, pendingBusy - 1);
+      renderPending();
+    }
+    return;
+  }
   pickFromFiles();
 });
 $("filePicker").addEventListener("change", function(e){
@@ -2444,26 +2710,38 @@ $("filePicker").addEventListener("change", function(e){
   e.target.value = "";
 });
 
-/* iOS 相册选完图片后由原生回传：[{name, dataUrl, thumb, size}] */
+/* iOS 相册选完图片后由原生回传：[{name, dataUrl, thumb, size, width, height}] */
 window.__nativePhotos = function(list){
   try{
     if(!list || !list.length) return;
     const room = MAX_ATTACH - pending.length - pendingBusy;
     if(room <= 0){ toast("最多 " + MAX_ATTACH + " 个附件"); return; }
     if(list.length > room) toast("最多 " + MAX_ATTACH + " 个附件，已忽略多余的");
+    let added = 0, bytes = 0, last = null;
     list.slice(0, room).forEach(function(it){
       const url = it && it.dataUrl ? it.dataUrl : "";
       if(!url) return;
+      const size = (typeof it.size === "number" ? it.size : dataUrlBytes(url));
       pending.push({
         kind: "image",
         name: it.name || "image.jpg",
         dataUrl: url,
         thumb: it.thumb || url,
-        size: (typeof it.size === "number" ? it.size : url.length)
+        size: size,
+        mode: "",
+        width: it.width || 0,
+        height: it.height || 0
       });
+      added++;
+      bytes += size;
+      last = it;
     });
     renderPending();
     autoGrow();
+    if(added){
+      const dim = (added === 1 && last && last.width && last.height) ? last.width + "×" + last.height + " · " : "";
+      toast((added === 1 ? "已添加图片 · " : "已添加 " + added + " 张图片 · ") + dim + fmtBytes(bytes));
+    }
   }catch(e){ console.warn("[photos]", e); }
 };
 
@@ -3027,7 +3305,7 @@ async function send(){
     const imgs = atts.filter(a => a.kind === "image").length;
     const txts = atts.length - imgs;
     pushTrace(bot, { k: "run", n: "处理附件",
-      d: (imgs ? imgs + " 张图片压缩到长边 1400px" : "") +
+      d: (imgs ? imgs + " 张图片（长边 ≤ 2560px，优先无损压缩）" : "") +
          (imgs && txts ? "；" : "") +
          (txts ? txts + " 个文本文件内联进消息" : "") });
   }
@@ -3091,6 +3369,10 @@ function toolsOn(){
   try{ return localStorage.getItem("comate.tools.v1") !== "0"; }catch(e){ return true; }
 }
 
+function thinkingOn(){
+  try{ return localStorage.getItem("comate.think.v1") !== "0"; }catch(e){ return true; }
+}
+
 const TOOL_RULES = "\n\n【工具使用约定】你可以调用本地工具把事真正做完，不要只给操作建议、更不要说做不到：\n"
   + "· 用户要求修改、打码、遮挡、裁剪对话里的图片时：先调用 image_grid 得到带百分比网格的参考图，按网格读出目标区域，"
   + "再调用 edit_image 真正处理。坐标一律是相对整图的百分比（0-100），不是像素。多个区域就在一个 ops 数组里一次给全。\n"
@@ -3143,6 +3425,7 @@ function buildPayload(session, bot, withTools){
     model: cfg.model,
     system_prompt: (cfg.system_prompt || DEFAULT_SYS) + (withTools ? TOOL_RULES : ""),
     temperature: typeof cfg.temperature === "number" ? cfg.temperature : 0.7,
+    thinking: thinkingOn(),
     messages: messages,
   };
   if(withTools) payload.tools = TOOL_DEFS;
@@ -3430,6 +3713,7 @@ async function requestChat(session, bot){
     persist();
     renderThread();
     updateSendBtn();
+    renderSessList();          // 清掉抽屉里的「生成中」
     scrollBottom();
     scroller.style.scrollBehavior = "";
   }
@@ -3660,7 +3944,31 @@ $("btnMenu").addEventListener("click", function(){
 })();
 $("btnCloseDrawer").addEventListener("click", closeDrawer);
 $("overlay").addEventListener("click", closeDrawer);
-$("btnSettings").addEventListener("click", openSheet);
+/* ---------------- 更多面板（抽屉底部） ---------------- */
+function themeName(){
+  return document.documentElement.dataset.theme === "light" ? "浅色" : "深色";
+}
+function syncMore(){
+  const t = $("moreThemeState");
+  if(t) t.textContent = "当前：" + themeName();
+}
+function openMore(){
+  syncMore();
+  closeDrawer();
+  $("moreSheet").classList.add("show");
+}
+function closeMore(){ $("moreSheet").classList.remove("show"); }
+
+$("btnMore").addEventListener("click", openMore);
+$("btnCloseMore").addEventListener("click", closeMore);
+$("moreSheet").addEventListener("click", function(e){ if(e.target.id === "moreSheet") closeMore(); });
+$("moreTools").addEventListener("click", function(){
+  closeMore();
+  try{ window.IDX && window.IDX.tools && window.IDX.tools.open(); }catch(err){ toast("创作工作台未就绪"); }
+});
+$("moreSettings").addEventListener("click", function(){ closeMore(); openSheet(); });
+$("btnNewChatTop").addEventListener("click", function(){ newSession(); closeDrawer(); });
+
 $("btnCloseSheet").addEventListener("click", closeSheet);
 $("sheet").addEventListener("click", e=>{ if(e.target.id === "sheet") closeSheet(); });
 $("btnNewChat").addEventListener("click", ()=>{ newSession(); closeDrawer(); });
@@ -3671,9 +3979,11 @@ function applyTheme(t){
   document.querySelector('meta[name="theme-color"]').setAttribute("content", t==="light" ? "#f5f6f8" : "#0f1115");
   try{ localStorage.setItem(LS_THEME, t); }catch(e){}
 }
-$("btnTheme").addEventListener("click", ()=>{
+$("moreTheme").addEventListener("click", ()=>{
   const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   applyTheme(cur);
+  syncMore();
+  closeMore();
 });
 (function initTheme(){
   let t = null;
@@ -4092,6 +4402,8 @@ async function trySecGate(){
   if(secGateBusy) return;
   const input = $("secGateCode");
   const st = $("secGateStatus");
+  const go = $("secGateGo");
+  if(failBlocked(go, st)) return;
   const code = String(input.value || "").replace(/\D/g, "");
   if(code.length !== 6){
     st.className = "status-line err";
@@ -4105,16 +4417,22 @@ async function trySecGate(){
   try{ ok = await verifyOtp(S.lock.secret, code); }catch(e){ ok = false; }
   secGateBusy = false;
   if(ok){
+    failReset();
     secUnlocked = true;
     st.className = "status-line ok";
     st.textContent = "已解锁";
     renderLockSettings();
     toast("已解锁，密钥已显示");
   }else{
-    st.className = "status-line err";
-    st.textContent = "动态码不正确，请核对手机时间后重试";
+    const wait = failHit();
     input.value = "";
-    try{ input.focus(); }catch(e){}
+    if(wait > 0){
+      failBlocked(go, st);
+    }else{
+      st.className = "status-line err";
+      st.textContent = "动态码不正确，还可以再试 " + Math.max(1, FAIL_FREE - (Number(failState.n) || 0)) + " 次";
+      try{ input.focus(); }catch(e){}
+    }
   }
 }
 
@@ -4131,11 +4449,18 @@ $("secGateCode").addEventListener("keydown", function(e){
 function renderToolsSwitch(){
   const box = $("toolsEnabled");
   if(box) box.checked = toolsOn();
+  const think = $("thinkEnabled");
+  if(think) think.checked = thinkingOn();
 }
 
 $("toolsEnabled").addEventListener("change", function(e){
   try{ localStorage.setItem("comate.tools.v1", e.target.checked ? "1" : "0"); }catch(err){}
   toast(e.target.checked ? "已允许模型调用工具" : "已关闭工具调用");
+});
+
+$("thinkEnabled").addEventListener("change", function(e){
+  try{ localStorage.setItem("comate.think.v1", e.target.checked ? "1" : "0"); }catch(err){}
+  toast(e.target.checked ? "已开启推理（按模型自动选字段）" : "已关闭推理开关");
 });
 
 $("lockEnabled").addEventListener("change", function(e){
@@ -4172,6 +4497,115 @@ $("btnRegenSecret").addEventListener("click", function(){
   toast("已生成新密钥，请在 Authenticator 里重新添加");
 });
 
+/* ================= 导出 Markdown ================= */
+function pad2(n){ return String(n).padStart(2, "0"); }
+
+function sessionMarkdown(s){
+  const out = [];
+  const when = new Date(s.ts || Date.now());
+  const cfg = getCfg();
+  const list = (Array.isArray(s.messages) ? s.messages : []).filter(function(m){ return m.role !== "tool"; });
+  let imgs = 0;
+  list.forEach(function(m){
+    (m.attachments || []).forEach(function(a){ if(a && a.kind === "image" && !a.expired) imgs++; });
+  });
+  out.push("# " + String(s.title || "新对话").replace(/\s+/g, " ").trim(), "");
+  out.push("> 导出时间：" + when.getFullYear() + "-" + pad2(when.getMonth() + 1) + "-" + pad2(when.getDate()) +
+           " " + pad2(when.getHours()) + ":" + pad2(when.getMinutes()) +
+           (cfg.model ? " · 模型：" + cfg.model : "") +
+           " · " + list.length + " 条消息" + (imgs ? " · " + imgs + " 张图片" : ""), "");
+  out.push("---", "");
+  list.forEach(function(m){
+    if(m.role === "tool") return;
+    out.push("## " + (m.role === "user" ? "我" : "Index"), "");
+    if(m.role === "assistant" && m.reasoning && String(m.reasoning).trim()){
+      String(m.reasoning).trim().split("\n").forEach(function(line){
+        out.push(line.trim() ? "> " + line : ">");
+      });
+      out.push("");
+    }
+    const text = String(m.content || "").trim();
+    if(text) out.push(text, "");
+    (m.attachments || []).forEach(function(a){
+      if(!a || a.expired) return;
+      out.push((a.kind === "image" ? "（图片：" : "（附件：") + (a.name || "未命名") + "）");
+    });
+    out.push("");
+  });
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+let exportText = "";
+let exportUri = "";
+
+function openExport(){
+  const s = currentSession();
+  if(!s || !(s.messages || []).length){ toast("这个对话还没有内容"); return; }
+  exportText = sessionMarkdown(s);
+  exportUri = "";
+  const d = new Date();
+  $("expName").value = "Index_" + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+                       "_" + pad2(d.getHours()) + pad2(d.getMinutes()) + ".md";
+  $("expPreview").value = exportText;
+  $("expMeta").textContent = exportText.length + " 字符";
+  // iOS：保存会写入「文件」App 的 Index 目录并弹系统分享面板，一个按钮就够了
+  if(iosHandler()){
+    if($("expTip")) $("expTip").textContent = "文件 App / 我的 iPad / Index";
+    $("btnExpSave").textContent = "保存 / 分享（系统面板）";
+    $("btnExpShare").style.display = "none";
+  }else{
+    if($("expTip")) $("expTip").textContent = "保存到 下载/Index";
+    $("btnExpSave").textContent = "保存为 .md 文件";
+    $("btnExpShare").style.display = "";
+  }
+  $("exportSheet").classList.add("show");
+  closeDrawer();
+}
+function closeExport(){ $("exportSheet").classList.remove("show"); }
+
+function utf8Base64(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for(let i = 0; i < bytes.length; i += 0x8000){
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+function saveExport(){
+  if(!exportText) return "";
+  const t = window.IDX && window.IDX.tools;
+  if(!t || !t.saveFile){ toast("保存组件未就绪，请重开 App 再试"); return ""; }
+  let name = String($("expName").value || "").trim() || "Index.md";
+  if(!/\.md$/i.test(name)) name += ".md";
+  let r;
+  try{ r = t.saveFile(name, "text/markdown; charset=utf-8", utf8Base64(exportText)); }
+  catch(e){ r = { ok: false, error: (e && e.message) || "保存失败" }; }
+  if(!r || r.ok === false){ toast("保存失败：" + ((r && r.error) || "未知错误")); return ""; }
+  exportUri = r.uri || "";
+  toast("已保存到 " + (r.path || "下载/Index"));
+  return exportUri;
+}
+
+async function shareExport(){
+  if(!exportText) return;
+  if(!exportUri) saveExport();
+  if(!exportUri){
+    if(navigator.share){
+      try{ await navigator.share({ title: "Index 对话", text: exportText }); }catch(e){}
+    }
+    return;
+  }
+  try{ nativeCall("shareFile", [exportUri]); }
+  catch(e){ toast("分享失败：" + ((e && e.message) || "")); }
+}
+
+$("exportSheet").addEventListener("click", function(e){ if(e.target.id === "exportSheet") closeExport(); });
+$("btnExport").addEventListener("click", openExport);
+$("btnCloseExport").addEventListener("click", closeExport);
+$("btnExpSave").addEventListener("click", function(){ saveExport(); });
+$("btnExpShare").addEventListener("click", function(){ shareExport(); });
+
 /* ================= 锁屏 ================= */
 function showLock(){
   if($("lock").classList.contains("show")) return;
@@ -4179,30 +4613,40 @@ function showLock(){
   $("otpStatus").textContent = "";
   $("otpStatus").className = "status-line";
   $("lock").classList.add("show");
+  failBlocked($("btnUnlock"), $("otpStatus"));
   setTimeout(function(){ try{ $("otpInput").focus(); }catch(e){} }, 260);
 }
 function hideLock(){ $("lock").classList.remove("show"); }
 
 async function tryUnlock(){
+  const btn = $("btnUnlock");
+  const st = $("otpStatus");
+  if(failBlocked(btn, st)) return;
   const code = String($("otpInput").value || "").replace(/\D/g, "");
   if(code.length !== 6){
-    $("otpStatus").className = "status-line err";
-    $("otpStatus").textContent = "请输入 6 位数字验证码";
+    st.className = "status-line err";
+    st.textContent = "请输入 6 位数字验证码";
     return;
   }
-  $("otpStatus").className = "status-line";
-  $("otpStatus").textContent = "正在验证…";
+  st.className = "status-line";
+  st.textContent = "正在验证…";
   let ok = false;
   try{ ok = await verifyOtp(S.lock.secret, code); }catch(e){ ok = false; }
   if(ok){
+    failReset();
     S.unlockAt = Date.now();
     saveLock();
     hideLock();
   }else{
-    $("otpStatus").className = "status-line err";
-    $("otpStatus").textContent = "验证码不正确，请重试";
+    const wait = failHit();
     $("otpInput").value = "";
-    try{ $("otpInput").focus(); }catch(e){}
+    if(wait > 0){
+      failBlocked(btn, st);
+    }else{
+      st.className = "status-line err";
+      st.textContent = "验证码不正确，还可以再试 " + Math.max(1, FAIL_FREE - (Number(failState.n) || 0)) + " 次";
+      try{ $("otpInput").focus(); }catch(e){}
+    }
   }
 }
 
@@ -4244,6 +4688,8 @@ window.__onBack = function(){
     if(window.IDX && window.IDX.tools) window.IDX.tools.close();
     return true;
   }
+  if($("moreSheet").classList.contains("show")){ closeMore(); return true; }
+  if($("exportSheet").classList.contains("show")){ closeExport(); return true; }
   if($("picker").classList.contains("show")){ closePicker(); return true; }
   if($("sheet").classList.contains("show")){
     if($("viewEdit").style.display === "flex"){
@@ -4265,6 +4711,7 @@ function init(){
   loadDrafts();
   loadProviders();
   loadLock();
+  loadFail();
   renderPresets();
   // 每次打开 App 都进入一段新对话；顺手清掉上次遗留的空白对话（没消息也没草稿），免得越堆越多
   S.sessions = S.sessions.filter(function(x){

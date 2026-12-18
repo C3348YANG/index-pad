@@ -1,6 +1,6 @@
-# Index · iPad 版（1.3.5）
+# Index · iPad 版（1.3.7）
 
-基于 **Index 1.3.5**（Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.3.7**（Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -69,6 +69,7 @@ ipad/
     ├── SceneDelegate.swift
     ├── WebViewController.swift      ← WKWebView 宿主 + 文件选择 + 消息分发
     ├── ChatClient.swift             ← SSE 流式转发 / 测试连接 / 保活 / 缓存
+    ├── CropViewController.swift     ← 选图后的裁剪框（拖动 / 缩放 / 三分线）
     ├── LocalHTTPServer.swift        ← 127.0.0.1 静态资源服务（保证安全上下文）
     └── Assets.xcassets/            ← App 图标、主题色、启动背景
 ```
@@ -119,7 +120,7 @@ ipad/
 
 Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）。
 
-1.3.5 新增相册能力：点输入框左侧 ＋ 弹出网页层「相册（图片）/ 文件（文本、文档等）」面板——相册走原生 `PHPickerViewController`（多选、不需要相册权限），选完缩到 1600 px 后以 base64 回传 `window.__nativePhotos()` 进附件栏；文件仍走 `UIDocumentPickerViewController`。
+1.3.5 新增相册能力：点输入框左侧 ＋ 弹出网页层「相册（图片）/ 文件（文本、文档等）」面板——相册走原生 `PHPickerViewController`（多选、不需要相册权限），选完先逐张弹裁剪框（拖框移动、拖四角/四边缩放、三分线，可「完成裁剪 / 跳过裁剪 / 取消」），裁完按「无损优先」策略编码（长边 ≤ 2560px，PNG 能装进 1.8 MB 就无损、装不下退 JPEG 95/93/90）后以 base64 回传 `window.__nativePhotos()` 进附件栏；文件仍走 `UIDocumentPickerViewController`。
 
 首页版本号下方会显示「签名有效期还剩 X 天」：原生读取 `embedded.mobileprovision` 的 `ExpirationDate` 注入 `window.__iosSigning`，7 天内变黄、过期变红；无描述文件（未签名调试包）时不显示。
 
@@ -127,13 +128,13 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-## 四、功能清单（与手机版 1.3.5 一致）
+## 四、功能清单（与手机版 1.3.7 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
 - KaTeX 离线数学公式（`$…$`、`$$…$$`、`\(…\)`、`\[…\]`）
 - 多套模型配置（可添加、随时切换，内置智谱 / 硅基流动 / DeepSeek / 通义 / OpenAI 预设）
-- 图片与文本文件多模态发送（1.3.5 起可选手机相册里的图片，无需相册权限）
+- 图片与文本文件多模态发送（可选相册里的图片，无需相册权限；1.3.6 起无损优先压缩）
 - 首页显示签名剩余有效期（读取描述文件到期日）
 - 多会话管理（草稿与附件按对话隔离）
 - 生成期间不熄屏 + 后台保活
@@ -148,6 +149,10 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 - 对话内改图：模型先出百分比网格定位，再按坐标打码/裁剪，结果图显示在回答里，点图保存
 - 密钥隐藏：查看密钥、改间隔、重生成、关验证都要先过动态码，上锁时 DOM 里不留二维码与密钥
 - 生成中切走不打断：会话列表标「生成中」，切回自动补齐内容
+- 对话导出 Markdown（1.3.7）：抽屉顶栏导出按钮 → 预览 / 保存 / 分享
+- 请求自动带推理开关（1.3.7）：按模型名选字段，接口不认时自动去掉重试
+- 连续输错延时递增（1.3.7）：前 4 次只提示，第 5 次起 30 秒、逐次翻倍、封顶 5 分钟
+- 顶栏精简为「菜单 / 模型名 / 导出 / 新对话」，「创作工作台 · 深色模式 · 设置」收进抽屉底部「更多」
 
 **iPad 版新增：**
 
@@ -166,12 +171,25 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.3.5（Build 5） |
+| 版本 | 1.3.7（Build 6） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
 
 > 想改包名：改 `project.yml` 里的 `PRODUCT_BUNDLE_IDENTIFIER`。
+
+---
+
+### 1.3.6 / 1.3.7 在 iPad 上的落地方式
+
+| 能力 | Android 1.3.7 | iPad 1.3.7 |
+| --- | --- | --- |
+| 对话导出 Markdown | 保存到 `下载/Index` + `ACTION_SEND` 分享 | 保存到 `Documents/Index` 后弹系统分享面板，因此面板上两个按钮合并为一个「保存 / 分享（系统面板）」 |
+| 请求带推理开关 | `MainActivity.applyThinking` 按模型名选字段，400 时去掉重试 | `ChatClient.applyThinking` 同规则；tools → thinking → stream_options 逐个降级重试 |
+| 连续输错延时 | 锁屏 + 密钥门共用 `comate.fail.v1` | 同一份 JS 逻辑，行为一致 |
+| 相册选完裁剪 | 原生 `CropView` 逐张裁剪 | 原生 `CropViewController.swift` 里的 `CropView` 同逻辑：拖框移动、拖四角/四边缩放、三分线、48pt 最小尺寸；标题「裁剪 1 / 3」，按钮完成裁剪 / 跳过裁剪 / 取消（取消放弃整批） |
+| 截图 | `MediaProjection` 截全屏 | **无此入口**：iOS 无对应 API，用系统截屏后从相册选 |
+| 图片上传 | 原生 `ImagePrep` 三级策略 | `WebViewController.encodeEntry` 同策略：PNG 无损优先，装不下退 JPEG 95/93/90；裁剪后按同一策略编码 |
 
 ---
 
