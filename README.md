@@ -1,6 +1,6 @@
-# Index · iPad 版（1.3.7）
+# Index · iPad 版（1.3.8）
 
-基于 **Index 1.3.7**（Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.3.8**（Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -128,7 +128,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-## 四、功能清单（与手机版 1.3.7 一致）
+## 四、功能清单（与手机版 1.3.8 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
@@ -153,6 +153,9 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 - 请求自动带推理开关（1.3.7）：按模型名选字段，接口不认时自动去掉重试
 - 连续输错延时递增（1.3.7）：前 4 次只提示，第 5 次起 30 秒、逐次翻倍、封顶 5 分钟
 - 顶栏精简为「菜单 / 模型名 / 导出 / 新对话」，「创作工作台 · 深色模式 · 设置」收进抽屉底部「更多」
+- 接口能力记忆（1.3.8）：某家接口对 `tools` / `stream_options` / 推理开关报错后按「主机 + 模型」记在本地，下次直接按记下的组合发，省掉那次重试；设置页可查看摘要与一键清除
+- 修复创作工作台分段按钮不显示选中态（1.3.8）
+- 锁屏去掉星形图标与渐变方块（1.3.8）
 
 **iPad 版新增：**
 
@@ -171,7 +174,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.3.7（Build 6） |
+| 版本 | 1.3.8（Build 7） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -180,13 +183,14 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-### 1.3.6 / 1.3.7 在 iPad 上的落地方式
+### 1.3.6 / 1.3.7 / 1.3.8 在 iPad 上的落地方式
 
-| 能力 | Android 1.3.7 | iPad 1.3.7 |
+| 能力 | Android 1.3.8 | iPad 1.3.8 |
 | --- | --- | --- |
 | 对话导出 Markdown | 保存到 `下载/Index` + `ACTION_SEND` 分享 | 保存到 `Documents/Index` 后弹系统分享面板，因此面板上两个按钮合并为一个「保存 / 分享（系统面板）」 |
 | 请求带推理开关 | `MainActivity.applyThinking` 按模型名选字段，400 时去掉重试 | `ChatClient.applyThinking` 同规则；tools → thinking → stream_options 逐个降级重试 |
 | 连续输错延时 | 锁屏 + 密钥门共用 `comate.fail.v1` | 同一份 JS 逻辑，行为一致 |
+| 接口能力记忆 | `MainActivity.doChat` 读 `payload.caps` 起跑，成功后回传 `__nativeCaps`，键为「主机\|模型」 | `ChatClient.chat` 同规则：`RequestFlags` 按记忆初始化，成功收尾时 `emitCaps` 回传；用户关掉的推理不写入记忆 |
 | 相册选完裁剪 | 原生 `CropView` 逐张裁剪 | 原生 `CropViewController.swift` 里的 `CropView` 同逻辑：拖框移动、拖四角/四边缩放、三分线、48pt 最小尺寸；标题「裁剪 1 / 3」，按钮完成裁剪 / 跳过裁剪 / 取消（取消放弃整批） |
 | 截图 | `MediaProjection` 截全屏 | **无此入口**：iOS 无对应 API，用系统截屏后从相册选 |
 | 图片上传 | 原生 `ImagePrep` 三级策略 | `WebViewController.encodeEntry` 同策略：PNG 无损优先，装不下退 JPEG 95/93/90；裁剪后按同一策略编码 |
