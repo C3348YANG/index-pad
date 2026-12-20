@@ -1,4 +1,4 @@
-# Index · iPad 版（1.6.3）
+# Index · iPad 版（1.6.4）
 
 基于 **Index 1.6.1**（versionCode 43，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
@@ -187,8 +187,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.6.3（Build 45） |
-| 本次 ipa | `发布包/IndexPad-v1.6.3-unsigned.ipa`（619 KB，Codemagic `6b27e664039d594dfa324cd9`，提交 `cec199b`） |
+| 版本 | 1.6.4（Build 46） |
+| 本次 ipa | `发布包/IndexPad-v1.6.4-unsigned.ipa`（620 KB，Codemagic `6b27e8b78b817e33158a9e48`，提交 `a13425b`） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -288,6 +288,19 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 ---
 
 ## 七、更新记录
+
+### 1.6.4（Build 46）· 图片改白底 JPEG，空响应两级降级
+
+真机对照（同一张题图、同一时间）：**安卓正常出解析，iOS 每次空正文**（13.1 s、3 809 tokens）。差异在编码路径：
+
+| | 图片来源 | 实际发出 |
+| --- | --- | --- |
+| 安卓 | `compressImage` 若原图 ≤ 1.8 MB 且是 jpeg/png/webp，**原图直传** | 多半是原图 JPEG |
+| iOS（1.3.7–1.6.3） | 拿不到原文件 Data，`encodeEntry` 优先无损 PNG（长边 2560） | 基本一定是 PNG |
+
+- **改**：`encodeEntry` 改为「白底不透明 JPEG」，长边 2200 起按 1800 / 1500 / 1200 逐级缩小，质量 0.9 / 0.85 / 0.8，控制在 1.8 MB 内；同时日志记录 `mime=` 与 dataUrl 头部，便于比对。
+- **降级重试两级**：空响应时先去早先消息里的图片（保留本轮），仍空则连本轮也去掉、退成纯文本，并明确告诉用户「这张图这次没被接口接受」。
+- `payload-body` 日志追加首图前缀（`data:image/jpeg;base64,` 之类），可直接判断格式是否对。
 
 ### 1.6.3（Build 45）· 带图请求返回空正文时自动去历史图重试
 

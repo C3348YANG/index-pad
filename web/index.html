@@ -1895,6 +1895,11 @@ body.streaming .cursor{animation-duration:1.2s;}
           </div>
           <div class="cache-tip">开启后请求会带上 10 个工具：当前时间、数学计算、列出附件、读取附件、生成二维码、图片网格、改图、网页抓取、写文件、表单填写。接口不支持时会自动去掉 tools 重试，并把结果记下来。</div>
           <div class="row-line" style="margin-top:8px">
+            <span>追问时重发历史图片</span>
+            <label class="switch"><input type="checkbox" id="reimgEnabled"><i></i></label>
+          </div>
+          <div class="cache-tip">默认关闭：早先消息里的图片不再跟着请求重发，只发本轮这张。不少中转/模型一次收到多张图会返回 HTTP 200 但正文为空（token 照扣），关掉更稳。</div>
+          <div class="row-line" style="margin-top:8px">
             <span>接口能力记忆</span>
             <span class="tip" id="capsSummary">暂无</span>
           </div>
@@ -2323,7 +2328,7 @@ const LS_DRAFT= "comate.drafts.v1";
 /* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
 const LS_LIVE = "comate.live.v1";
 
-const APP_VERSION = "1.6.4";
+const APP_VERSION = "1.6.5";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -5355,6 +5360,11 @@ function toolsOn(){
   try{ return localStorage.getItem("comate.tools.v1") !== "0"; }catch(e){ return true; }
 }
 
+/* 追问时是否重发早先消息里的图片：默认关（见 1.6.5 说明） */
+function resendHistoryImagesOn(){
+  try{ return localStorage.getItem("comate.reimg.v1") === "1"; }catch(e){ return false; }
+}
+
 function thinkingOn(){
   try{ return localStorage.getItem("comate.think.v1") !== "0"; }catch(e){ return true; }
 }
@@ -5403,7 +5413,8 @@ function hasHistoryImages(session){
 function buildPayload(session, bot, withTools, opts){
   const cfg = getCfg();
   const messages = [];
-  const omitImgs = !!(opts && opts.omitHistoryImages);
+  // 默认就省略早先消息里的图片（opts.keepHistoryImages 才重发）
+  const omitImgs = !(opts && opts.keepHistoryImages);
   const omitAll = !!(opts && opts.omitAllImages);
   let lastUserIdx = -1;
   for(let i = session.messages.length - 1; i >= 0; i--){
@@ -5773,13 +5784,14 @@ async function requestChat(session, bot){
   NativeChat.keepAlive(true);
   const useTools = toolsOn();
   let failed = null;
-  let omitHistory = false;   // 去掉早先消息里的图片
-  let omitAll = false;       // 连本轮这张也去掉，退成纯文本
+  const keepHistory = resendHistoryImagesOn();
+  let omitHistory = !keepHistory;   // 历史图默认就不发；开关打开时先发，空了再降级
+  let omitAll = false;              // 连本轮这张也去掉，退成纯文本
 
   try{
     for(let round = 0; round <= MAX_TOOL_ROUNDS; round++){
       const payload = buildPayload(session, bot, useTools,
-        { omitHistoryImages: omitHistory, omitAllImages: omitAll });
+        { keepHistoryImages: keepHistory && !omitHistory, omitHistoryImages: omitHistory, omitAllImages: omitAll });
       const turn = await runOneRound(session, bot, payload);
       /* 接口对「带图片的请求」回了空（HTTP 200 却一个字没有、token 照扣）：
          第一层先去早先消息里的图片、只留本轮这张；仍空则第二层连本轮也去掉，退成纯文本，
@@ -6676,6 +6688,8 @@ function renderToolsSwitch(){
   if(box) box.checked = toolsOn();
   const think = $("thinkEnabled");
   if(think) think.checked = thinkingOn();
+  const reimg = $("reimgEnabled");
+  if(reimg) reimg.checked = resendHistoryImagesOn();
 }
 
 $("toolsEnabled").addEventListener("change", function(e){
@@ -6686,6 +6700,13 @@ $("toolsEnabled").addEventListener("change", function(e){
 $("thinkEnabled").addEventListener("change", function(e){
   try{ localStorage.setItem("comate.think.v1", e.target.checked ? "1" : "0"); }catch(err){}
   toast(e.target.checked ? "已开启推理（按模型自动选字段）" : "已关闭推理开关");
+});
+
+$("reimgEnabled").addEventListener("change", function(e){
+  try{ localStorage.setItem("comate.reimg.v1", e.target.checked ? "1" : "0"); }catch(err){}
+  toast(e.target.checked
+    ? "追问时会重发历史图片（部分接口会因此返回空正文）"
+    : "已关闭：追问只发本轮图片");
 });
 
 /* ================= 其他符号 ================= */
