@@ -29,7 +29,17 @@ final class WebViewController: UIViewController {
     }
 
     override var prefersStatusBarHidden: Bool { false }
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    /// 状态栏文字颜色跟随页面主题：1.6.0 起默认浅色底，白字会看不见。
+    /// 页面切换明暗时通过 window.index.postMessage({cmd:"statusBarDark"}) 通知。
+    private var pageIsLight = true
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        pageIsLight ? .darkContent : .lightContent
+    }
+    func setPageLight(_ light: Bool) {
+        guard pageIsLight != light else { return }
+        pageIsLight = light
+        setNeedsStatusBarAppearanceUpdate()
+    }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
@@ -384,6 +394,9 @@ final class WebViewController: UIViewController {
             pickPhotos()
         case "signingInfo":
             injectSigningInfo()
+        case "statusBarDark":
+            // 页面主题变了：浅色底要深色字，否则状态栏白字看不见
+            setPageLight(!bool(0))
         case "openFile", "shareFile":
             if let u = lastSavedURL { presentShare([u]) }
             else { showAlert("还没有可打开的文件，先生成或保存一个") }

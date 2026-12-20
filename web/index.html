@@ -26,6 +26,9 @@
   --radius:16px;
   --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);
+  /* 横屏时刘海/圆角在两侧，正文要避开 */
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
 }
 html[data-theme="light"]{
   --bg:#f5f6f8;
@@ -87,7 +90,10 @@ input,textarea{font-family:inherit;font-size:inherit;color:inherit;}
   border-top-right-radius:5px;white-space:pre-wrap;word-break:break-word;
   box-shadow:0 3px 12px -6px rgba(0,0,0,.45);
 }
-.msg.bot .bubble{max-width:100%;background:var(--bg-soft);border:1px solid var(--line);padding:11px 14px;border-radius:var(--radius);border-top-left-radius:5px;word-break:break-word;}
+/* bot 气泡要拉满行宽：它是 flex 子项，不写 flex 就会缩到文字内在宽度，
+   iPad 宽屏下会出现只剩 380px 的窄条、右侧大片空白 */
+.msg.bot .bubble{flex:1 1 auto;min-width:0;max-width:100%;background:var(--bg-soft);border:1px solid var(--line);padding:11px 14px;border-radius:var(--radius);border-top-left-radius:5px;word-break:break-word;}
+.msg.bot{min-width:0;}
 /* 被重新生成过的旧回答：保留但弱化，不再参与上下文 */
 .msg.bot.superseded .bubble{opacity:.55;}
 .msg.bot.superseded .md{filter:grayscale(.35);}
@@ -798,10 +804,10 @@ html[data-theme="dark"] .seg button.on{
 
   /* 主区 */
   .app-main{height:100%;}
-  .topbar{padding:calc(var(--safe-t) + 8px) 18px 8px;}
+  .topbar{padding:calc(var(--safe-t) + 8px) calc(18px + var(--safe-r)) 8px calc(18px + var(--safe-l));}
   .topbar .icon-btn{width:34px;height:34px;}
-  #thread{max-width:820px;padding:26px 32px 28px;}
-  .composer{padding:10px 24px calc(16px + var(--safe-b));}
+  #thread{max-width:820px;padding:26px calc(32px + var(--safe-r)) 28px calc(32px + var(--safe-l));}
+  .composer{padding:10px calc(24px + var(--safe-r)) calc(16px + var(--safe-b)) calc(24px + var(--safe-l));}
   .composer-inner{max-width:820px;}
   .hint{max-width:820px;}
 
@@ -1724,6 +1730,25 @@ html[data-tone="dark"] .composer{
 }
 
 /* ===== LG-SKIN END ===== */
+
+/* ====== 流式输出期间的性能开关（1.6.1） ======
+   backdrop-filter 每帧都要重新采样背后一大片内容。输入框、顶栏、抽屉这三块在流式
+   吐字时背后一直在变，就等于让 GPU/内存每秒重算几十次整屏模糊；iPad 上叠上长历史
+   的合成层，很容易把 WebContent 推到系统限额被回收。
+   这里在 body 上挂 .streaming，吐字期间把这三处的模糊换成不透明底色：
+   视觉几乎没差别（本来背后就是纯色回复区），但省掉了持续重采样。
+   收尾后自动恢复，不影响静态界面的玻璃质感。 */
+body.streaming .topbar,
+body.streaming .composer,
+body.streaming .drawer,
+body.streaming .composer-inner{
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+/* 吐字时关掉新消息的淡入动画：每段文字都会触发一次合成 */
+body.streaming .msg{animation:none!important;}
+/* 光标闪烁用 opacity 而不是重新排版 */
+body.streaming .cursor{animation-duration:1.2s;}
 </style>
 </head>
 <body>
@@ -2286,6 +2311,8 @@ const LS_CUR  = "comate.current.v1";
 const LS_THEME= "comate.theme.v1";
 const LS_CFG  = "comate.cfg.v1";
 const LS_DRAFT= "comate.drafts.v1";
+/* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
+const LS_LIVE = "comate.live.v1";
 
 const APP_VERSION = "1.6.0";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
@@ -2402,10 +2429,23 @@ function openSecret(stored){
 window.__thinkDomCap = 24000;
 window.__lowMemory = function(){
   window.__thinkDomCap = 8000;
+  // 1) 放掉放大图副本、令牌表里的大图
   try{
     const z = document.getElementById("zoomImg");
     if(z) z.removeAttribute("src");
   }catch(e){}
+  try{ zoomMap.clear(); }catch(e){}
+  // 2) 把所有已显示的长回答降级：只保留最后 12000 字（数据不丢，重开可看）
+  try{
+    document.querySelectorAll("#thread .msg.bot .md").forEach(function(el){
+      const t = el.textContent || "";
+      if(t.length > 12000) el.textContent = t.slice(-12000);
+    });
+  }catch(e){}
+  // 3) 吐字前的临时态也一并收紧，避免刚被警告又拉高
+  try{ document.body.classList.add("streaming"); }catch(e){}
+  // 4) 立即把当前流式内容落盘，万一还是被回收，重开能接上
+  try{ liveSave(true); }catch(e){}
 };
 
 /* 横屏双栏判定 */
@@ -3168,6 +3208,7 @@ function loadSessions(){
   if(!Array.isArray(S.sessions)) S.sessions = [];
   S.currentId = localStorage.getItem(LS_CUR) || null;
   if(!S.sessions.find(x=>x.id===S.currentId)) S.currentId = S.sessions[0] ? S.sessions[0].id : null;
+  liveRestore();        // 先接回上次没写完的部分，再判定中断（顺序不能反）
   repairInterrupted();
 }
 
@@ -3185,6 +3226,10 @@ function repairInterrupted(){
         m.content = "⚠️ 这条回答被系统中断了（长时间思考时页面被系统回收，内容没来得及写进来）。可以点下面的「重新生成」再来一次。";
       }else if(!m.content){
         m.content = "⚠️ 这条回答被系统中断，只拿到了思考过程，正式回答没有写进来。";
+      }else if(m.restored){
+        // 已经通过流式草稿接回了半截回答：保留内容，只在末尾说明后面断了
+        m.content = m.content.replace(/\s+$/, "") +
+          "\n\n⚠️ 回答被系统中断，以上是中断前已生成的部分。可以点下面的「重新生成」从头再来。";
       }
       if(!Array.isArray(m.trace)) m.trace = [];
       m.trace.push({ k:"run", n:"生成被系统中断", bad:true,
@@ -3195,9 +3240,32 @@ function repairInterrupted(){
 }
 const IMG_KEEP = 260000; // 单张图片超过该长度则只存缩略图，避免 localStorage 溢出
 
-function serializeSessions(){
-  return S.sessions.slice(0,60).map(function(s){
-    return {
+/* 会话级序列化缓存（1.6.1）：
+   原来每次 persist 都把最多 60 个会话连同图片 base64 重新 JSON.stringify 一遍，
+   长对话下每次都是一次几 MB 的临时字符串分配 —— 流式收尾时刚好叠在重绘上，
+   就是 WebContent 被系统回收的那一刻。
+   现在只重算「内容真的变了」的会话，其余直接复用上次的字符串。 */
+const sessCache = new Map();
+
+function sigOf(s){
+  const ms = s.messages || [];
+  let sig = ms.length + "|" + (s.ts || 0) + "|" + (s.title || "");
+  for(let i = 0; i < ms.length; i++){
+    const m = ms[i] || {};
+    const c = String(m.content || "");
+    const r = String(m.reasoning || "");
+    sig += "|" + c.length + "," + r.length
+         + "," + (m.streaming ? 1 : 0) + (m.hidden ? 1 : 0) + (m.superseded ? 1 : 0)
+         + "," + ((m.trace && m.trace.length) || 0)
+         + "," + ((m.attachments && m.attachments.length) || 0)
+         + "," + (m.usage ? (m.usage.total || 0) : 0)
+         + "," + c.slice(0, 12) + c.slice(-12) + r.slice(-8);
+  }
+  return sig;
+}
+
+function serializeSession(s){
+  return {
       id: s.id, title: s.title, ts: s.ts,
       messages: s.messages.map(function(m){
         const base = { role: m.role, content: m.content };
@@ -3237,12 +3305,90 @@ function serializeSessions(){
         return base;
       })
     };
+}
+
+/* 整体序列化：没变的会话直接用缓存里的字符串 */
+function serializeSessions(){
+  const live = new Set();
+  const parts = S.sessions.slice(0, 60).map(function(s){
+    live.add(s.id);
+    const sig = sigOf(s);
+    const hit = sessCache.get(s.id);
+    if(hit && hit.sig === sig) return hit.json;
+    let json = "null";
+    try{ json = JSON.stringify(serializeSession(s)); }catch(e){ json = "null"; }
+    sessCache.set(s.id, { sig: sig, json: json });
+    return json;
   });
+  // 清掉已删除会话的缓存，别一直占着
+  Array.from(sessCache.keys()).forEach(function(id){ if(!live.has(id)) sessCache.delete(id); });
+  return "[" + parts.join(",") + "]";
+}
+
+/* ============ 流式增量落盘（1.6.1 稳定性） ============
+   原来流式过程中一个字节都不写 localStorage，只有「发送开始」和「结束」各 persist 一次。
+   iPad 上长思考时 WebContent 被系统回收，已经吐出来的一大段就全部蒸发，重开后
+   只剩一个空白气泡（截图里那三条空回答就是这回事）。
+   现在：边收边写。为了不把开销拖到每帧，这里做了三层限制——
+   ① 只写「当前这一条」的增量，不序列化全部会话；
+   ② 写入间隔 ≥ 900ms；
+   ③ 用独立键只存这一条的尾巴，不碰大会话列表（localStorage 才能在进程回收后活下来）。
+   收尾时清理，正常结束不会留下脏数据。 */
+const LIVE_GAP = 900;
+let liveTimer = null, liveLast = 0, liveMsg = null, liveSid = null;
+
+function liveSave(force){
+  if(!liveMsg || !liveSid) return;
+  const now = Date.now();
+  if(!force && now - liveLast < LIVE_GAP) return;
+  liveLast = now;
+  try{
+    localStorage.setItem(LS_LIVE, JSON.stringify({
+      sid: liveSid, mid: liveMsg.mid, ts: now,
+      content: String(liveMsg.content || "").slice(-60000),
+      reasoning: String(liveMsg.reasoning || "").slice(-60000),
+    }));
+  }catch(e){}
+}
+
+function liveTrack(sid, msg){
+  liveSid = sid; liveMsg = msg; liveLast = 0;
+  liveSave(true);
+  if(liveTimer) clearInterval(liveTimer);
+  liveTimer = setInterval(function(){
+    if(!liveMsg){ if(liveTimer){ clearInterval(liveTimer); liveTimer = null; } return; }
+    liveSave(false);
+  }, LIVE_GAP);
+}
+
+function liveClear(){
+  liveMsg = null; liveSid = null;
+  if(liveTimer){ clearInterval(liveTimer); liveTimer = null; }
+  try{ localStorage.removeItem(LS_LIVE); }catch(e){}
+}
+
+/* 页面重开后：把上次没写完的内容接回去，而不是丢掉重来 */
+function liveRestore(){
+  let raw = null;
+  try{ raw = localStorage.getItem(LS_LIVE); }catch(e){ return; }
+  if(!raw) return;
+  let o = null;
+  try{ o = JSON.parse(raw); }catch(e){ liveClear(); return; }
+  if(!o || !o.sid || !o.mid){ liveClear(); return; }
+  const s = S.sessions.find(function(x){ return x.id === o.sid; });
+  const m = s && (s.messages || []).find(function(x){ return x && x.mid === o.mid; });
+  if(m && m.streaming){
+    // 只有比落盘更长才覆盖，避免把已经完整保存的正文改短
+    if((o.content || "").length > String(m.content || "").length) m.content = o.content;
+    if((o.reasoning || "").length > String(m.reasoning || "").length) m.reasoning = o.reasoning;
+    m.restored = true;
+  }
+  liveClear();
 }
 
 function persist(){
   try{
-    localStorage.setItem(LS_SESS, JSON.stringify(serializeSessions()));
+    localStorage.setItem(LS_SESS, serializeSessions());
     if(S.currentId) localStorage.setItem(LS_CUR, S.currentId);
   }catch(e){
     // 空间不足时降级：清掉所有附件再存一次
@@ -3255,9 +3401,9 @@ function persist(){
           });
         });
       });
-      localStorage.setItem(LS_SESS, JSON.stringify(serializeSessions()));
+      localStorage.setItem(LS_SESS, serializeSessions());
     }catch(e2){
-      try{ localStorage.setItem(LS_SESS, JSON.stringify({})); }catch(e3){}
+      try{ localStorage.setItem(LS_SESS, "[]"); }catch(e3){}
     }
   }
 }
@@ -3627,6 +3773,23 @@ document.addEventListener("click", function(e){
   persist();
 });
 
+/* 放大图令牌表：DOM 里只存 "z12" 这种短串，真正的 dataUrl 留在 JS 内存里。
+   点开时才去取，避免每张图把 base64 再往 DOM 里拷一份。 */
+const zoomMap = new Map();
+let zoomSeq = 0;
+function zoomToken(mid, att, fallback){
+  const url = att && (att.dataUrl || att.thumb) || fallback || "";
+  if(!url) return "";
+  const key = "z" + (++zoomSeq);
+  zoomMap.set(key, url);
+  // 只留最近 40 张，避免无限涨
+  if(zoomMap.size > 40){
+    const first = zoomMap.keys().next().value;
+    zoomMap.delete(first);
+  }
+  return key;
+}
+
 function msgHTML(m, isLast){
   if(!m.mid) m.mid = uid();
   if(m.role==="user"){
@@ -3638,7 +3801,10 @@ function msgHTML(m, isLast){
       extra += `<div class="img-grid">` + imgs.map(function(a){
         if(a.expired || (!a.dataUrl && !a.thumb)) return `<span class="file-chip">图片 · ${esc(a.name||"已过期")}（重发可识别）</span>`;
         const src = a.thumb || a.dataUrl;
-        return `<img src="${src}" alt="${esc(a.name||"")}" data-zoom="${a.dataUrl || a.thumb}">`;
+        // 不要把整段 base64 写进 data-zoom：属性会把同样的长字符串再拷贝一份进 DOM，
+        // 一张 1.5MB 图就能把 messages 的 innerHTML 撑到几百 KB～MB。
+        // 改成登记到内存表，属性里只放一个短令牌。
+        return `<img src="${src}" alt="${esc(a.name||"")}" data-zoom="${zoomToken(m.mid, a, src)}">`;
       }).join("") + `</div>`;
     }
     if(files.length){
@@ -3710,6 +3876,66 @@ function renderThread(){
   // 重绘时只让新消息淡入，历史消息不要重放动画（否则整屏会闪一下）
   const kids = thread.children;
   for(let k=0;k<kids.length;k++) kids[k].style.animation = "none";
+}
+
+/* 被重新生成的旧回答：把已渲染的节点补上 superseded 样式（增量渲染不会重写历史节点） */
+function refreshSuperseded(m){
+  if(!m || !m.mid) return;
+  try{
+    const node = thread.querySelector('.msg[data-mid="' + m.mid + '"]');
+    if(node) node.classList.add("superseded");
+  }catch(e){}
+}
+
+/* 只把新增的消息接到末尾（发送时用）。原来发送走 renderThread()，
+   每发一条就把整屏历史重新渲染一遍，会话越长越吃内存。
+   返回 true 表示增量成功，false 让调用方回退到全量重绘。 */
+function renderAppendTail(){
+  const s = currentSession();
+  if(!s) return false;
+  const visible = s.messages.filter(function(m){ return !m.hidden; });
+  const kids = thread.children;
+  if(!kids.length) return false;
+  if(kids.length === 1 && kids[0].classList && kids[0].classList.contains("welcome")) return false;
+  if(kids.length > visible.length) return false;
+  if(kids.length === visible.length) return true;
+  const frag = document.createDocumentFragment();
+  try{
+    for(let i = kids.length; i < visible.length; i++){
+      const tmp = document.createElement("div");
+      tmp.innerHTML = msgHTML(visible[i], i === visible.length - 1);
+      const node = tmp.firstElementChild;
+      if(!node) return false;
+      frag.appendChild(node);
+    }
+  }catch(e){ return false; }
+  thread.appendChild(frag);
+  return true;
+}
+
+/* 只重绘最后一条助手消息（流式收尾用）。
+   原来收尾走 renderThread()，会把整屏历史——包含十几条带 KaTeX 公式和代码块的长回答——
+   全部重新 renderMarkdown + katex 渲染一遍，峰值内存直接翻倍：iPad 上这一段常常就是
+   WebContent 被系统回收的时刻。这里只替换末尾那一个节点，历史一律不动。
+   返回 true 表示增量成功，false 让调用方回退到全量重绘。 */
+function renderLastBot(m){
+  if(!m) return false;
+  const s = currentSession();
+  if(!s) return false;
+  if(!s.messages.some(function(x){ return x === m; })) return false;
+  const visible = s.messages.filter(function(x){ return !x.hidden; });
+  if(!visible.length || visible[visible.length-1] !== m) return false;
+  const old = thread.lastElementChild;
+  if(!old || !old.classList || !old.classList.contains("bot")) return false;
+  let html;
+  try{ html = msgHTML(m, true); }catch(e){ return false; }
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html;
+  const node = tmp.firstElementChild;
+  if(!node) return false;
+  node.style.animation = "none";
+  old.replaceWith(node);
+  return true;
 }
 
 /* 切到后台时 requestAnimationFrame 会被浏览器挂起，
@@ -4122,8 +4348,11 @@ document.addEventListener("click", function(e){
   }
   const im = e.target.closest("[data-zoom]");
   if(im){
-    const src = im.getAttribute("data-zoom");
+    const key = im.getAttribute("data-zoom");
+    // 令牌表里取真图；旧存档里可能仍是完整 dataUrl，两种都兼容
+    const src = key ? (zoomMap.get(key) || (/^z\d+$/.test(key) ? "" : key)) : "";
     if(src){ $("zoomImg").src = src; $("zoom").classList.add("show"); }
+    else toast("这张图的预览已释放，重发一次即可查看");
   }
 });
 $("zoom").addEventListener("click", function(){
@@ -4918,11 +5147,12 @@ async function send(){
   }
   s.messages.push(bot);
   persist();
-  renderThread();
+  if(!renderAppendTail()) renderThread();
   scrollBottom(true);
 
   S.streaming = true;
   S.streamSid = s.id;
+  document.body.classList.add("streaming");   // 吐字期间关覆盖层模糊，减轻合成压力
   updateSendBtn();
   renderSessList();
 
@@ -4958,12 +5188,15 @@ async function regenerate(mid){
   s.messages.push(bot);
   s.ts = Date.now();
   persist();
-  renderThread();
+  // 被替代的旧回答要改成弱化样式：增量追加不会重写它，这里单独刷一下
+  refreshSuperseded(target);
+  if(!renderAppendTail()) renderThread();
   S.stickBottom = true;
   scrollBottom(true);
 
   S.streaming = true;
   S.streamSid = s.id;
+  document.body.classList.add("streaming");
   updateSendBtn();
   renderSessList();
 
@@ -5247,9 +5480,11 @@ async function runOneRound(session, bot, payload){
   bindNode();
   paintText();
 
+  liveTrack(session.id, bot);   // 边收边存：进程被回收也不丢已经吐出来的内容
+
   const handle = NativeChat.chat(payload, {
-    onDelta: d => { bot.content += d; paint(); },
-    onReason: r => { bot.reasoning += r; paint(); },
+    onDelta: d => { bot.content += d; liveSave(false); paint(); },
+    onReason: r => { bot.reasoning += r; liveSave(false); paint(); },
     onUsage: u => { bot.usage = u; },
     onTrace: t => { pushTrace(bot, { k: "run", n: (t && t.text) || "重试请求", bad: !!(t && t.bad) }); },
     onTools: calls => { turnTools = calls; },
@@ -5341,6 +5576,7 @@ async function requestChat(session, bot){
     bot.streaming = false;
     syncThink(bot);
     sealTrace(bot);
+    liveClear();      // 正式内容已进 localStorage，流式草稿不再需要
     bot.elapsed = Math.max(1, Date.now() - (bot.startedAt || Date.now()));
     if(S.streamSid === session.id){
       S.streamSid = null;
@@ -5349,7 +5585,10 @@ async function requestChat(session, bot){
       stopTick();
     }
     S.streams = Math.max(0, (S.streams || 0) - 1);
-    if(S.streams <= 0) NativeChat.keepAlive(false);
+    if(S.streams <= 0){
+      NativeChat.keepAlive(false);
+      document.body.classList.remove("streaming");   // 恢复玻璃质感
+    }
     if(!bot.usage || !(bot.usage.total || bot.usage.completion)){
       const whole = session.messages
         .filter(m => !m.hidden)
@@ -5359,7 +5598,8 @@ async function requestChat(session, bot){
       bot.usage = { prompt: pin, completion: cout, total: pin + cout, estimated: true };
     }
     persist();
-    renderThread();
+    // 收尾只替掉末尾这一条（页脚按钮、耗时、用量），不再重建整屏
+    if(!renderLastBot(bot)) renderThread();
     updateSendBtn();
     renderSessList();          // 清掉抽屉里的「生成中」
     scrollBottom();
@@ -5372,6 +5612,7 @@ function stopStreaming(){
   S.reqId = null;
   S.streamSid = null;
   S.streaming = false;
+  document.body.classList.remove("streaming");
   renderSessList();
   updateSendBtn();
 }
@@ -6843,6 +7084,8 @@ init();
   function refreshChrome(){
     var light = root.dataset.theme !== 'dark';
     applyChrome(light ? '#ffffff' : '#000000', light ? '#ffffff' : '#000000', light);
+    // iPad 壳：状态栏文字颜色跟主题走（浅底要深字）
+    try{ if(iosHandler()) nativeCall("statusBarDark", [!light]); }catch(e){}
   }
 
   function applyGlass(){
