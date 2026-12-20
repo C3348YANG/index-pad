@@ -185,8 +185,39 @@ final class WebViewController: UIViewController {
             return
         }
         let item = cropQueue[0]
-        let vc = CropViewController(image: item.image, index: cropIndex, total: cropTotal)
         let name = item.name
+        // 裁剪界面跟着页面当前的深/浅色走（之前写死深色底 + 蓝色主按钮）；
+        // 弹之前先向页面读一次 data-theme，读不到就用记下的值
+        readPageTheme { [weak self] light in
+            guard let self = self, !self.cropQueue.isEmpty else { return }
+            self.presentCrop(item: item, name: name, light: light)
+        }
+    }
+
+    /// 向页面读一次 data-theme，同时同步状态栏样式
+    private func readPageTheme(_ done: @escaping (Bool) -> Void) {
+        guard let webView = webView else { done(pageIsLight); return }
+        var finished = false
+        let finish: (Bool) -> Void = { light in
+            if finished { return }
+            finished = true
+            self.setPageLight(light)
+            done(light)
+        }
+        webView.evaluateJavaScript("(document.documentElement.dataset.theme||'light')") { value, _ in
+            if let s = value as? String {
+                finish(s != "dark")
+            } else {
+                finish(self.pageIsLight)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            finish(self?.pageIsLight ?? true)
+        }
+    }
+
+    private func presentCrop(item: (name: String, image: UIImage), name: String, light: Bool) {
+        let vc = CropViewController(image: item.image, index: cropIndex, total: cropTotal, light: light)
         vc.onFinish = { [weak self] cropped in
             guard let self = self else { return }
             self.dismiss(animated: true) {

@@ -195,7 +195,9 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .sel-seg.on{background:rgba(79,124,255,.16);border-color:rgba(79,124,255,.55);color:var(--text);}
 .sel-actions{display:flex;gap:8px;margin-top:10px;}
 .sel-actions button{flex:1;font-size:12px;padding:7px 0;border-radius:9px;border:1px solid var(--line);color:var(--text-dim);white-space:nowrap;}
-.sel-actions button.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;border-color:transparent;font-weight:600;}
+/* 1.6.1：去紫——主按钮改中性黑白（浅色黑底白字 / 深色白底黑字） */
+.sel-actions button.primary{background:#14161a;color:#fff;border-color:transparent;font-weight:600;}
+html[data-theme="dark"] .sel-actions button.primary{background:#f2f3f6;color:#0b0b0d;}
 .sel-actions button[disabled]{opacity:.4;}
 
 /* 抽屉底部：应用运行时长 */
@@ -363,7 +365,7 @@ html[data-theme="dark"] .sess-item.seled .sel-box::after{border-color:#0b0b0d;}
   padding:4px 11px;border-radius:999px;border:1px solid var(--line);
   background:var(--bg-soft);white-space:nowrap;transition:.15s;
 }
-.sym-tab.on{color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2));border-color:transparent;}
+.sym-tab.on{color:#fff;background:#14161a;border-color:transparent;}
 .sym-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 12px 14px;-webkit-overflow-scrolling:touch;}
 .sym-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;}
 .sym-item{
@@ -442,7 +444,9 @@ html[data-theme="dark"] .sess-item.seled .sel-box::after{border-color:#0b0b0d;}
 }
 .src-sheet button:last-child{border-bottom:0;}
 .src-sheet button:active{background:var(--bg-elev);}
-.src-sheet .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+/* 1.6.1：添加内容面板的图标线条改中性色（原来跟品牌蓝紫走） */
+.src-sheet .ic{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--text);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+html[data-theme="dark"] .src-sheet .ic{stroke:#f2f3f6;}
 .src-sheet .cancel{justify-content:center;color:var(--text-dim);font-size:14.5px;}
 
 .zoom{
@@ -538,8 +542,8 @@ html[data-theme="dark"] .badge-check{background:#f2f3f6;color:#0b0b0d;}
   border:1px solid currentColor;border-radius:6px;padding:1px 4px;margin-right:2px;}
 .new-chat-btn{
   margin:8px 10px 4px;padding:11px;border-radius:12px;text-align:center;
-  background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
-  font-size:13.5px;font-weight:600;box-shadow:0 4px 14px rgba(79,124,255,.28);
+  background:#14161a;color:#fff;
+  font-size:13.5px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.18);
 }
 .new-chat-btn:active{transform:scale(.98);}
 
@@ -2314,7 +2318,7 @@ const LS_DRAFT= "comate.drafts.v1";
 /* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
 const LS_LIVE = "comate.live.v1";
 
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {

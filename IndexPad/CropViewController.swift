@@ -30,18 +30,47 @@ final class CropView: UIView {
     private let handleR: CGFloat = 13
     private let minSize: CGFloat = 48
 
+    /// 跟随页面深浅色（与 Android 版 `setThemeLight` 对齐）
+    private var themeLight = true
+
+    /// 遮罩色：浅色下轻一些，深色下重一点
+    private var maskColor: UIColor {
+        themeLight ? UIColor(white: 0, alpha: 0.333) : UIColor(white: 0, alpha: 0.667)
+    }
+
+    /// 线条 / 手柄描边色
+    private var lineColor: UIColor {
+        themeLight ? UIColor(white: 0.08, alpha: 1) : .white
+    }
+
+    /// 线条外的反色细描边（白底图片上也能看清边界）
+    private var lineShadowColor: UIColor {
+        themeLight ? UIColor(white: 1, alpha: 0.4) : UIColor(white: 0, alpha: 0.4)
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor(red: 0.059, green: 0.067, blue: 0.082, alpha: 1)
         isOpaque = true
         isMultipleTouchEnabled = false
+        applyTheme()
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
-        backgroundColor = UIColor(red: 0.059, green: 0.067, blue: 0.082, alpha: 1)
         isOpaque = true
         isMultipleTouchEnabled = false
+        applyTheme()
+    }
+
+    /// 设置明暗：只影响遮罩 / 线条 / 手柄，图片本身不改
+    func setThemeLight(_ light: Bool) {
+        themeLight = light
+        applyTheme()
+        setNeedsDisplay()
+    }
+
+    private func applyTheme() {
+        backgroundColor = themeLight ? .white : .black
     }
 
     override func layoutSubviews() {
@@ -76,7 +105,7 @@ final class CropView: UIView {
         img.draw(in: imageRect)
 
         // 框外遮罩
-        UIColor(white: 0, alpha: 0.667).setFill()
+        maskColor.setFill()
         UIRectFill(CGRect(x: 0, y: 0, width: bounds.width, height: cropRect.minY))
         UIRectFill(CGRect(x: 0, y: cropRect.maxY, width: bounds.width,
                           height: max(0, bounds.height - cropRect.maxY)))
@@ -84,7 +113,12 @@ final class CropView: UIView {
         UIRectFill(CGRect(x: cropRect.maxX, y: cropRect.minY,
                           width: max(0, bounds.width - cropRect.maxX), height: cropRect.height))
 
-        // 三分线 + 边框
+        // 反色细描边垫底，再画三分线 + 边框
+        let shadowPath = UIBezierPath(rect: cropRect)
+        shadowPath.lineWidth = 3.2
+        lineShadowColor.setStroke()
+        shadowPath.stroke()
+
         let path = UIBezierPath(rect: cropRect)
         for i in 1...2 {
             let x = cropRect.minX + cropRect.width * CGFloat(i) / 3
@@ -95,21 +129,27 @@ final class CropView: UIView {
             path.addLine(to: CGPoint(x: cropRect.maxX, y: y))
         }
         path.lineWidth = 1.2
-        UIColor.white.setStroke()
+        lineColor.setStroke()
         path.stroke()
 
-        // 四角手柄
+        // 四角手柄：白圆 + 主题色细描边
         let r = handleR * 0.55
-        UIColor.white.setFill()
         let corners = [
             CGPoint(x: cropRect.minX, y: cropRect.minY),
             CGPoint(x: cropRect.maxX, y: cropRect.minY),
             CGPoint(x: cropRect.minX, y: cropRect.maxY),
             CGPoint(x: cropRect.maxX, y: cropRect.maxY)
         ]
+        let ring = UIBezierPath()
         for p in corners {
-            UIBezierPath(ovalIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)).fill()
+            let box = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: box).fill()
+            ring.append(UIBezierPath(ovalIn: box))
         }
+        ring.lineWidth = 1.4
+        lineColor.setStroke()
+        ring.stroke()
     }
 
     // MARK: - 手势
@@ -256,15 +296,18 @@ final class CropViewController: UIViewController {
     private let image: UIImage
     private let index: Int
     private let total: Int
+    /// 页面当前是否浅色主题（由 WebViewController 传入）
+    private let light: Bool
 
     private let cropView = CropView()
     private let titleLabel = UILabel()
     private let hintLabel = UILabel()
 
-    init(image: UIImage, index: Int, total: Int) {
+    init(image: UIImage, index: Int, total: Int, light: Bool) {
         self.image = image
         self.index = index
         self.total = total
+        self.light = light
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
         modalTransitionStyle = .crossDissolve
@@ -274,21 +317,26 @@ final class CropViewController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    /// 状态栏文字颜色跟页面主题（浅色底用深字）
+    override var preferredStatusBarStyle: UIStatusBarStyle { light ? .darkContent : .lightContent }
     override var prefersHomeIndicatorAutoHidden: Bool { false }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.059, green: 0.067, blue: 0.082, alpha: 1)
+        // 1.6.1：整块界面跟随「深色 / 浅色」——浅色纯白底 + 深字 + 黑主按钮，
+        // 深色纯黑底 + 白字 + 白主按钮；不再固定为深色底 + 蓝色主按钮
+        view.backgroundColor = light ? .white : .black
+        cropView.setThemeLight(light)
 
         titleLabel.text = total > 1 ? "裁剪  \(index + 1) / \(total)" : "裁剪图片"
         titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
-        titleLabel.textColor = .white
+        titleLabel.textColor = light ? UIColor(white: 0.043, alpha: 1) : UIColor(red: 0.949, green: 0.953, blue: 0.965, alpha: 1)
         titleLabel.textAlignment = .center
 
         hintLabel.text = "拖动方框移动，拖四角或四边缩放"
         hintLabel.font = .systemFont(ofSize: 12)
-        hintLabel.textColor = UIColor(white: 0.62, alpha: 1)
+        hintLabel.textColor = light ? UIColor(red: 0.42, green: 0.447, blue: 0.502, alpha: 1)
+                                     : UIColor(red: 0.651, green: 0.678, blue: 0.733, alpha: 1)
         hintLabel.textAlignment = .center
 
         let skip = makeButton(title: "跳过裁剪", filled: false, action: #selector(didTapSkip))
@@ -336,11 +384,21 @@ final class CropViewController: UIViewController {
     private func makeButton(title: String, filled: Bool, action: Selector) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
-        b.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
-        b.setTitleColor(.white, for: .normal)
-        b.backgroundColor = filled
-            ? UIColor(red: 0.31, green: 0.49, blue: 1.0, alpha: 1)
-            : UIColor(white: 1, alpha: 0.10)
+        b.titleLabel?.font = .systemFont(ofSize: 15, weight: filled ? .semibold : .medium)
+        if filled {
+            // 主按钮：浅色黑底白字 / 深色白底黑字（不再用蓝色）
+            b.setTitleColor(light ? .white : UIColor(white: 0.043, alpha: 1), for: .normal)
+            b.backgroundColor = light ? UIColor(white: 0.078, alpha: 1)
+                                     : UIColor(red: 0.949, green: 0.953, blue: 0.965, alpha: 1)
+        } else {
+            // 次按钮：浅色浅灰底 + 深字 / 深色半透明白底 + 白字
+            b.setTitleColor(light ? UIColor(white: 0.055, alpha: 1)
+                                  : UIColor(red: 0.949, green: 0.953, blue: 0.965, alpha: 1), for: .normal)
+            b.backgroundColor = light ? UIColor(white: 0.949, alpha: 1) : UIColor(white: 1, alpha: 0.08)
+            b.layer.borderWidth = 1
+            b.layer.borderColor = (light ? UIColor(white: 0.89, alpha: 1)
+                                         : UIColor(white: 1, alpha: 0.20)).cgColor
+        }
         b.layer.cornerRadius = 12
         b.addTarget(self, action: action, for: .touchUpInside)
         return b

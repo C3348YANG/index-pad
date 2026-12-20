@@ -1,6 +1,6 @@
-# Index · iPad 版（1.6.0）
+# Index · iPad 版（1.6.1）
 
-基于 **Index 1.6.0**（versionCode 42，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.6.1**（versionCode 43，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -128,7 +128,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-## 四、功能清单（与手机版 1.6.0 一致）
+## 四、功能清单（与手机版 1.6.1 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
@@ -164,6 +164,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 - 会话多选批量删除（1.6.0）：抽屉「多选」→ 勾选 → 底部批量删除
 - 新 App 图标（1.6.0）：白底 + 黑三条杠，与抽屉 `.side-logo` 同款，替代此前的蓝紫渐变
 - 时段问候语（1.6.0）：欢迎页按当前时间选一句问候，进入 App 后固定不闪变
+- 裁剪界面跟随深浅色（1.6.1）：浅色白底 + 深字 + 黑底白字「完成裁剪」，深色黑底 + 白字 + 白底黑字主按钮，蓝色主按钮与深色固定底全部删除；弹裁剪前先读一次 `data-theme`，状态栏文字同步
+- 添加内容面板去紫（1.6.1）：`.src-sheet` 的图标线条由品牌蓝改中性文字色（深色下 `#f2f3f6`），顺手清掉 `.sym-tab.on`、`.sel-actions .primary`、`.new-chat-btn` 三处残留的蓝紫渐变
 - 修「思考中概率退出、没有答复」（1.4.0 起 iPad 专属）：思考过程改为增量追加 + 80ms 节流 + DOM 只留尾部 2.4 万字；WebContent 被系统回收时原生化重载并把未完成的回答标注为「被系统中断」；内存告警时先自我瘦身
 - **修「发一条就退出、回来只剩空白气泡」**（1.6.0 iPad 专属）：流式边收边存 + 增量渲染 + 图片不重复占内存，详见下方「1.6.0 稳定性」
 
@@ -184,7 +186,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.6.0（Build 42，与 Android versionCode 对齐） |
+| 版本 | 1.6.1（Build 43，与 Android versionCode 对齐） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
