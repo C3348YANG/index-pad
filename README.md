@@ -1,4 +1,4 @@
-# Index · iPad 版（1.6.1）
+# Index · iPad 版（1.6.2）
 
 基于 **Index 1.6.1**（versionCode 43，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
@@ -187,8 +187,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.6.1（Build 43，与 Android versionCode 对齐） |
-| 本次 ipa | `发布包/IndexPad-v1.6.1-unsigned.ipa`（632 KB，Codemagic `6b27df275643c80b64b23c6f`，提交 `287224a`） |
+| 版本 | 1.6.2（Build 44） |
+| 本次 ipa | `发布包/IndexPad-v1.6.2-unsigned.ipa`（618 KB，Codemagic `6b27e49c44f8525821c7d423`，提交 `55c57f2`） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -288,6 +288,12 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 ---
 
 ## 七、更新记录
+
+### 1.6.2（Build 44）· 空响应不再静默成功
+
+- **原生侧**：`ChatClient` 统计本轮解析到的正文字符数。HTTP 2xx 但一个字符都没有、又没有工具调用时，改为回明确错误，并区分「一个字节都没收到（连接被服务端关掉）」和「收到了 N 字节但解析不出正文」。以前这里直接按成功结束，页面上只留一个空气泡，看不出任何原因。
+- **页面侧兜底**：一轮结束后正文与思考都为空，气泡里直接给出三条可马上试的办法（新建对话 / 去掉图片重发 / 换模型），并写一条 `chat-empty` 日志。
+- **日志**：新增 `payload-body`，记请求体体积与消息条数。历史里图片多时，能在日志里直接看到体积是否超限。
 
 ### 1.6.1（Build 43）· 图片消息没有回答：修两个真 bug + 加诊断日志
 
