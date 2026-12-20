@@ -1,6 +1,6 @@
-# Index · iPad 版（1.4.0）
+# Index · iPad 版（1.6.0）
 
-基于 **Index 1.4.0**（versionCode 22，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.6.0**（versionCode 42，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -118,7 +118,7 @@ ipad/
 
 前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**：Android 走 `window.AndroidChat` 同步接口，iOS 走 `WKScriptMessageHandler`（`cmd` + `args`）。
 
-Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）/ `fetchText`（1.4.0 新增，供 `web_fetch` 工具抓网页）。
+Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `cacheSize` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）/ `fetchText`（1.4.0 新增，供 `web_fetch` 工具抓网页）/ `signingInfo` / `statusBarDark`（1.6.0 新增，状态栏文字跟随页面主题）。
 
 1.3.5 新增相册能力：点输入框左侧 ＋ 弹出网页层「相册（图片）/ 文件（文本、文档等）」面板——相册走原生 `PHPickerViewController`（多选、不需要相册权限），选完先逐张弹裁剪框（拖框移动、拖四角/四边缩放、三分线，可「完成裁剪 / 跳过裁剪 / 取消」），裁完按「无损优先」策略编码（长边 ≤ 2560px，PNG 能装进 1.8 MB 就无损、装不下退 JPEG 95/93/90）后以 base64 回传 `window.__nativePhotos()` 进附件栏；文件仍走 `UIDocumentPickerViewController`。
 
@@ -128,7 +128,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-## 四、功能清单（与手机版 1.4.0 一致）
+## 四、功能清单（与手机版 1.6.0 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
@@ -160,7 +160,12 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 - 密钥加密落盘（1.4.0）：Android 走 Keystore；**iPad 没有系统密钥库，按设计退回明文保存**，设置页「安全验证」底部会如实写明当前环境未加密
 - 带图前检测模型 vision 能力（1.4.0）：名字像纯文本模型或接口记忆说不收图时先弹确认，避免白等一轮
 - 网页抓取 / 写文件 / 表单填写（1.4.0）：分别对应原生 `fetchText`、`Documents/Index` 落盘 + 分享面板、网页表单弹窗
-- **修「思考中概率退出、没有答复」**（1.4.0 iPad 专属）：思考过程改为增量追加 + 80ms 节流 + DOM 只留尾部 2.4 万字；WebContent 被系统回收时原生化重载并把未完成的回答标注为「被系统中断」；内存告警时先自我瘦身
+- 清除按钮改描边式（1.6.0）：浅色下白底红字红边，深浅色都是同一套 `.btn-clear`
+- 会话多选批量删除（1.6.0）：抽屉「多选」→ 勾选 → 底部批量删除
+- 新 App 图标（1.6.0）：白底 + 黑三条杠，与抽屉 `.side-logo` 同款，替代此前的蓝紫渐变
+- 时段问候语（1.6.0）：欢迎页按当前时间选一句问候，进入 App 后固定不闪变
+- 修「思考中概率退出、没有答复」（1.4.0 起 iPad 专属）：思考过程改为增量追加 + 80ms 节流 + DOM 只留尾部 2.4 万字；WebContent 被系统回收时原生化重载并把未完成的回答标注为「被系统中断」；内存告警时先自我瘦身
+- **修「发一条就退出、回来只剩空白气泡」**（1.6.0 iPad 专属）：流式边收边存 + 增量渲染 + 图片不重复占内存，详见下方「1.6.0 稳定性」
 
 **iPad 版新增：**
 
@@ -179,7 +184,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.4.0（Build 22） |
+| 版本 | 1.6.0（Build 42，与 Android versionCode 对齐） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -188,9 +193,9 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-### 1.3.6 / 1.3.7 / 1.3.8 / 1.4.0 在 iPad 上的落地方式
+### 1.3.6 ~ 1.6.0 在 iPad 上的落地方式
 
-| 能力 | Android 1.4.0 | iPad 1.4.0 |
+| 能力 | Android 1.6.0 | iPad 1.6.0 |
 | --- | --- | --- |
 | 对话导出 Markdown | 保存到 `下载/Index` + `ACTION_SEND` 分享 | 保存到 `Documents/Index` 后弹系统分享面板，因此面板上两个按钮合并为一个「保存 / 分享（系统面板）」 |
 | 请求带推理开关 | `MainActivity.applyThinking` 按模型名选字段，400 时去掉重试 | `ChatClient.applyThinking` 同规则；tools → thinking → stream_options 逐个降级重试 |
@@ -203,10 +208,12 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | 网页抓取 | `fetchText` → `HttpURLConnection`，限 512 KB | `ChatClient.fetchText` → `URLSession`（独立无 delegate 会话），限 512 KB，按 `Content-Type` 认 UTF-8 / GBK / GB18030 / Big5 |
 | 写文件 | MediaStore 写「下载/Index」 | 沙盒 `Documents/Index` + 系统分享面板（可存到「文件」App） |
 | 思考渲染 | 每帧重写整段（受 Android WebView 内存上限照顾，未见问题） | 增量追加 + 节流 + DOM 窗口 2.4 万字（iOS 上必须做，见下节） |
+| 窗口色 | `setChromeColor` / `setDockColor` 直接改系统栏 | 无对应接口，原生窗口固定跟随页面底色，调用处自然跳过 |
+| 状态栏文字 | 由系统按主题自动反色 | `statusBarDark` 命令通知原生切换 `.darkContent` / `.lightContent`（1.6.0） |
 
 ---
 
-### 1.4.0 修的那个 bug：思考到一半「直接退出、没有答复」
+### 1.4.0 修的那个 bug：思考到一半「直接退出、没有答复」（1.6.0 已彻底修完）
 
 **现象**：iPad 上发问后，回答区先出现「处理附件 / 正在深度思考」，过一会儿界面整个退走（或页面变空白），回来只有一条空回答，重发还是同样结果——概率性的，思考越长越容易撞上。
 
@@ -226,6 +233,41 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 也就是说：即使系统还是把页面收掉了，用户也不会再看到「空白 + 没有答复」，而是看到明确的中断说明并可以一键重新生成；大多数情况下，压力降下来之后根本不会再被回收。
 
+---
+
+### 1.6.0 稳定性：发一条就退出、回来只剩空白气泡
+
+**现象**：iPad 上发送后，同一句话连着发三次，每次都在回答中途整个页面退走；重新打开看到三条一模一样的提问，每条后面跟着一个**空白灰气泡**——内容一个宇都没留下。不是偶发，是每发一条必现。
+
+**三个叠在一起的根因**：
+
+| # | 问题 | 后果 |
+| --- | --- | --- |
+| 1 | 流式过程中**从不写 localStorage**，只有「发送开始」和「结束」各 `persist()` 一次 | 进程被回收时，已经吐出来的一大段全部蒸发，只剩发送时存下的空 `content:""` 与 `streaming:true` |
+| 2 | 发送与收尾都走 `renderThread()`，把**整屏历史**重新 `renderMarkdown` + KaTeX 渲染一遍 | 长会话带十几条公式回答时，峰值内存直接翻倍，此时恰好就是 WebContent 被回收的时刻 |
+| 3 | 图片把完整 base64 写进 `data-zoom` 属性 | 同一张图的 base64 在 JS 数据与 DOM 属性里各一份；一张 1.5 MB 图就能把 `#thread` 的 innerHTML 从 122 KB 撑到 700 KB |
+
+**修法**：
+
+| 方向 | 具体改动 |
+| --- | --- |
+| 不丢内容 | 新增流式草稿：`liveTrack()` / `liveSave()` 每 ≥ 900ms 把当前这条的 `content` / `reasoning` 尾巴写进 `comate.live.v1`（只存这一条，不序列化全部会话）；`liveRestore()` 在 `loadSessions()` 里先接回再判中断；收尾 `liveClear()` 清理 |
+| 不重建整屏 | 新增 `renderAppendTail()`（发送时只把新消息接到末尾）与 `renderLastBot()`（收尾只替换末尾那一条），两者失败才回退到 `renderThread()` |
+| 降序列化峰值 | 新增会话级缓存 `sessCache` + `sigOf()` 指纹，内容没变的会话直接复用上次的 JSON 字符串 |
+| 降图片开销 | 新增 `zoomMap` 令牌表，DOM 属性里只存 `z12` 这种短串，真图留在 JS 内存；最多缓存 40 张 |
+| 降合成压力 | 吐字期间给 `body` 挂 `.streaming`，关掉顶栏 / 输入区 / 抽屉的 `backdrop-filter` 与新消息淡入动画，收尾自动恢复 |
+| 内存告警更积极 | `__lowMemory()` 追加：清令牌表、把超长回答的 DOM 截到尾部 12000 字、立即 `liveSave(true)` 落盘 |
+
+**为什么不能只靠「自动重载」**：1.4.0 已经能在进程被回收后自动重载页面，但重载只能恢复已经落盘的数据。流式期间不落盘，重载回来就只有空壳——所以必须先解决「内容不丢」，再谈重载。
+
+**验证**：模拟「推 40 段后进程被回收」，修复前 `content` 长度 0，修复后恢复 582 字正文 + 完整思考过程，末尾自动追加「回答被系统中断，以上是中断前已生成的部分」。
+
+### 1.6.0 布局：横屏与竖屏
+
+- **气泡宽度**：`.msg.bot .bubble` 是 flex 子项，原来只写了 `max-width:100%`，没有 `flex`，在 iPad 宽屏下会缩到文字内在宽度（实测只有 384px，而正文区有 820px），右侧一大片空白。补 `flex:1 1 auto` 后横屏 792px / 竖屏 652px，与正文区对齐。
+- **左右安全区**：新增 `--safe-l` / `--safe-r`，横屏时顶栏、消息区、输入区都避开刘海与圆角。
+- **状态栏**：1.6.0 默认浅色主题，而原生原本固定 `.lightContent`（白字），浅底白字几乎看不见。新增 `statusBarDark` 命令，页面切主题时通知原生换 `.darkContent` / `.lightContent`。
+
 ## 六、已知限制
 
 | 项目 | 说明 |
@@ -233,8 +275,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | 无法在 Windows 出包 | 苹果工具链限制，必须走路径 A 或 B |
 | 自签 7 天掉签 | 免费 Apple ID 签名的固有限制 |
 | 后台保活 | iOS 无真正的前台服务，`beginBackgroundTask` 只有约 30 秒；切后台超过 30 秒后长回答可能中断（Android 版靠前台服务可长期保活） |
-| 状态栏配色 | 固定浅色文字，浅色主题下状态栏对比度略低 |
-| 分屏 / 台前调度 | 宽度 < 700pt 时自动退回单列布局 |
+| 状态栏配色 | 1.6.0 起跟随页面主题自动反色（浅色底深字），不再是固定白字 |
+| 分屏 / 台前调度 | 宽度 < 700pt 时自动退回单列布局；横屏时左右补 `safe-area-inset` 避开圆角 |
 | 应用图标 | 1024 单尺寸，Xcode 自动生成其余规格 |
 | 端口占用 | 本地服务固定用 47821（备用 47822–47825）。若这几个端口都被别的进程占用，会退回随机端口，此时读不到原配置（旧数据仍在，下次端口恢复即可见） |
 
