@@ -188,6 +188,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
 | 版本 | 1.6.1（Build 43，与 Android versionCode 对齐） |
+| 本次 ipa | `发布包/IndexPad-v1.6.1-unsigned.ipa`（632 KB，Codemagic `6b27df275643c80b64b23c6f`，提交 `287224a`） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
