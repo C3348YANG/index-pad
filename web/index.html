@@ -1423,7 +1423,9 @@ html[data-tone="light"] .sym-panel{
 }
 .sym-tab{background:rgba(255,255,255,.10)!important;border:1px solid var(--lg-sep)!important;color:var(--text-dim)!important;}
 html[data-tone="light"] .sym-tab{background:rgba(20,26,38,.05)!important;border-color:rgba(20,26,38,.10)!important;color:#41495a!important;}
-.sym-tab.on{background:linear-gradient(135deg,#5f8cff,#8b62ff)!important;color:#fff!important;border-color:transparent!important;}
+/* 1.6.1：去紫——符号分类选中态改中性黑白 */
+.sym-tab.on{background:#14161a!important;color:#fff!important;border-color:transparent!important;}
+html[data-theme="dark"] .sym-tab.on{background:#f2f3f6!important;color:#0b0b0d!important;}
 .sym-item{background:rgba(255,255,255,.10)!important;border:1px solid var(--lg-sep)!important;}
 html[data-tone="light"] .sym-item{background:#fff!important;border-color:rgba(20,26,38,.10)!important;}
 
