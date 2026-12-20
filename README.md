@@ -1,4 +1,4 @@
-# Index · iPad 版（1.6.2）
+# Index · iPad 版（1.6.3）
 
 基于 **Index 1.6.1**（versionCode 43，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
@@ -187,8 +187,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.6.2（Build 44） |
-| 本次 ipa | `发布包/IndexPad-v1.6.2-unsigned.ipa`（618 KB，Codemagic `6b27e49c44f8525821c7d423`，提交 `55c57f2`） |
+| 版本 | 1.6.3（Build 45） |
+| 本次 ipa | `发布包/IndexPad-v1.6.3-unsigned.ipa`（619 KB，Codemagic `6b27e664039d594dfa324cd9`，提交 `cec199b`） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -288,6 +288,14 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 ---
 
 ## 七、更新记录
+
+### 1.6.3（Build 45）· 带图请求返回空正文时自动去历史图重试
+
+真机证据：同一个会话里带图提问后，之后每一句追问都是 2 秒结束、正文为空，但 usage 回来 2 092 tokens；在同一条目下新建对话问纯文本则正常。说明请求被服务端收下并计费，只是没有吐正文——和「上下文里带着图片」强相关。
+
+- `buildPayload` 增加 `omitHistoryImages`：只保留最后一条用户消息的图片，早先消息里的图片换成一句文本占位（`这条消息原带的 N 张图片本次未随请求发送`），并计入日志 `payload-body · 省略历史图 N 张`。
+- `runOneRound` 返回 `empty` 标记；`requestChat` 在「本轮空响应 + 上下文里确实有历史图片」时，自动去掉历史图片再试一次，界面上留一条「接口对图片没有返回内容 · 已去掉早先消息里的图片，只保留本轮图片重试一次」。
+- 重试不占用工具轮次（`round--`），只降级一次，不会循环。
 
 ### 1.6.2（Build 44）· 空响应不再静默成功
 

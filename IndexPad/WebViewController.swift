@@ -248,8 +248,10 @@ final class WebViewController: UIViewController {
                 return
             }
             if let d = entry["dataUrl"] as? String {
+                let mime = (entry["mime"] as? String) ?? "?"
                 DiagLog.shared.add("[原生] 图片编码完成 name=\(name) \(entry["width"] ?? 0)×\(entry["height"] ?? 0)"
-                                   + " dataUrl=\(d.count) 字符")
+                                   + " mime=\(mime) 字节=\((entry["size"] as? Int) ?? 0) dataUrl=\(d.count) 字符"
+                                   + " 头部=\(String(d.prefix(28)))")
             }
             let payload: [[String: Any]] = [entry]
             DispatchQueue.main.async {
@@ -264,36 +266,29 @@ final class WebViewController: UIViewController {
         }
     }
 
-    /// 与 1.3.6 一致的策略：长边 ≤ 2560 且能装进预算就用无损（PNG），装不下才退高质量 JPEG
+    /// 与 Android 对齐：Android 多数情况把源文件（JPEG）原样发出去；
+    /// iOS 拿不到原始文件 Data，这里统一重编码成「白底不透明 JPEG」。
+    /// 之前优先 PNG，部分中转/视觉模型收到 PNG 会返回 HTTP 200 但正文为空（token 照扣）。
     private func encodeEntry(_ image: UIImage, name: String) -> [String: Any]? {
-        let maxEdge: CGFloat = 2560
-        let budget = 1_800_000
         let w = image.size.width * image.scale
         let h = image.size.height * image.scale
         guard w > 0, h > 0 else { return nil }
+
+        let budget = 1_800_000
         var chosen: (data: Data, mime: String, w: CGFloat, h: CGFloat)?
 
-        // ① 逐级缩小找能装进预算的无损 PNG
-        for p in [1.0, 0.9, 0.8, 0.7, 0.6] {
-            guard let img = downscale(image, maxSide: maxEdge * CGFloat(p)),
-                  let png = img.pngData() else { continue }
-            if png.count <= budget {
-                chosen = (png, "image/png", img.size.width * img.scale, img.size.height * img.scale)
-                break
-            }
-        }
-        // ② 高质量 JPEG 兜底
-        if chosen == nil {
-            for q in [0.95, 0.93, 0.9] {
-                guard let img = downscale(image, maxSide: maxEdge),
-                      let jpeg = img.jpegData(compressionQuality: q) else { continue }
+        outer: for edge in [2200, 1800, 1500, 1200] {
+            guard let img = whiteBacked(image, maxSide: CGFloat(edge)) else { continue }
+            for q in [0.9, 0.85, 0.8] {
+                guard let jpeg = img.jpegData(compressionQuality: q) else { continue }
                 chosen = (jpeg, "image/jpeg", img.size.width * img.scale, img.size.height * img.scale)
-                if jpeg.count <= budget * 2 { break }
+                if jpeg.count <= budget { break outer }
             }
         }
         guard let picked = chosen else { return nil }
         var entry: [String: Any] = [
             "name": name,
+            "mime": picked.mime,
             "dataUrl": "data:\(picked.mime);base64," + picked.data.base64EncodedString(),
             "size": picked.data.count,
             "width": Int(picked.w.rounded()),
@@ -304,6 +299,22 @@ final class WebViewController: UIViewController {
             entry["thumb"] = "data:image/jpeg;base64," + thumbData.base64EncodedString()
         }
         return entry
+    }
+
+    /// 白底不透明缩放：JPEG 没有透明通道，先铺白再画，避免透明区发黑
+    private func whiteBacked(_ image: UIImage, maxSide: CGFloat) -> UIImage? {
+        let w = image.size.width, h = image.size.height
+        guard w > 0, h > 0 else { return nil }
+        let ratio = min(1, maxSide / max(w, h))
+        let size = CGSize(width: max(1, floor(w * ratio)), height: max(1, floor(h * ratio)))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     /// 把方向/缩放统一成「scale = 1、orientation = up」，后续裁剪按像素坐标算

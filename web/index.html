@@ -2323,7 +2323,7 @@ const LS_DRAFT= "comate.drafts.v1";
 /* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
 const LS_LIVE = "comate.live.v1";
 
-const APP_VERSION = "1.6.3";
+const APP_VERSION = "1.6.4";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -5368,14 +5368,32 @@ const TOOL_RULES = "\n\n【工具使用约定】你可以调用本地工具把�
   + "· 需要用户提供信息（姓名、编号、选项、日期）时用 form_fill 弹表单，一次把字段列全，不要让用户逐句回答。\n"
   + "· 工具执行结果会直接显示在回答上方，回答里简要说明做了什么即可，不用重复贴参数。";
 
-/* 上下文里有没有「早先消息带的图」：空响应降级重试时用来判断值不值得再试一次 */
-function hasHistoryImages(session){
-  return session.messages.some(function(m){
-    if(!m || m.role !== "user") return false;
+/* 最后一条用户消息（也就是本轮）带没带图 */
+function hasTurnImages(session){
+  for(let i = session.messages.length - 1; i >= 0; i--){
+    const m = session.messages[i];
+    if(!m || m.role !== "user") continue;
     return (m.attachments || []).some(function(a){
       return a && a.kind === "image" && a.dataUrl && !a.expired;
     });
-  });
+  }
+  return false;
+}
+
+/* 上下文里有没有「早先消息带的图」：空响应降级重试时用来判断值不值得再试一次 */
+function hasHistoryImages(session){
+  let lastUser = -1;
+  for(let i = session.messages.length - 1; i >= 0; i--){
+    if(session.messages[i] && session.messages[i].role === "user"){ lastUser = i; break; }
+  }
+  for(let i = 0; i < lastUser; i++){
+    const m = session.messages[i];
+    if(!m || m.role !== "user") continue;
+    if((m.attachments || []).some(function(a){
+      return a && a.kind === "image" && a.dataUrl && !a.expired;
+    })) return true;
+  }
+  return false;
 }
 
 /* 构造一次请求的消息体（含隐藏的工具上下文）
@@ -5386,6 +5404,7 @@ function buildPayload(session, bot, withTools, opts){
   const cfg = getCfg();
   const messages = [];
   const omitImgs = !!(opts && opts.omitHistoryImages);
+  const omitAll = !!(opts && opts.omitAllImages);
   let lastUserIdx = -1;
   for(let i = session.messages.length - 1; i >= 0; i--){
     if(session.messages[i] && session.messages[i].role === "user"){ lastUserIdx = i; break; }
@@ -5417,7 +5436,7 @@ function buildPayload(session, bot, withTools, opts){
     });
     const parts = [];
     let skipN = 0;
-    if(omitImgs && mi !== lastUserIdx){
+    if(omitAll || (omitImgs && mi !== lastUserIdx)){
       skipN = atts.filter(function(a){ return a.kind === "image" && a.dataUrl; }).length;
       if(skipN){
         textOut += (textOut ? "\n\n" : "") + "（这条消息原带的 " + skipN + " 张图片本次未随请求发送）";
@@ -5426,7 +5445,7 @@ function buildPayload(session, bot, withTools, opts){
     }
     if(textOut) parts.push({ type: "text", text: textOut });
     atts.forEach(function(a){
-      if(a.kind === "image" && a.dataUrl && !(omitImgs && mi !== lastUserIdx)){
+      if(a.kind === "image" && a.dataUrl && !(omitAll || (omitImgs && mi !== lastUserIdx))){
         parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
       }
     });
@@ -5437,18 +5456,20 @@ function buildPayload(session, bot, withTools, opts){
 
   // 诊断：图片到底有没有进请求体（最容易被存储降级、过期标记弄丢的一步）
   try{
-    let imgN = 0, imgChars = 0;
+    let imgN = 0, imgChars = 0, firstImg = "";
     messages.forEach(function(m){
       if(!Array.isArray(m.content)) return;
       m.content.forEach(function(p){
         if(p && p.type === "image_url"){
+          const u = String((p.image_url && p.image_url.url) || "");
           imgN++;
-          imgChars += String((p.image_url && p.image_url.url) || "").length;
+          imgChars += u.length;
+          if(!firstImg) firstImg = u.slice(0, 30);
         }
       });
     });
     diag("payload", "请求体：消息 " + messages.length + " 条 · 图片 " + imgN + " 张"
-         + (imgN ? "（base64 " + fmtBytes(imgChars) + "）" : "")
+         + (imgN ? "（base64 " + fmtBytes(imgChars) + "，" + firstImg + "）" : "")
          + " · 工具 " + (withTools ? "带" : "不带")
          + " · 推理 " + (thinkingOn() ? "开" : "关"),
          { model: cfg.model, host: hostOf(cfg.base_url) });
@@ -5752,20 +5773,33 @@ async function requestChat(session, bot){
   NativeChat.keepAlive(true);
   const useTools = toolsOn();
   let failed = null;
-  let omitHistory = false;
+  let omitHistory = false;   // 去掉早先消息里的图片
+  let omitAll = false;       // 连本轮这张也去掉，退成纯文本
 
   try{
     for(let round = 0; round <= MAX_TOOL_ROUNDS; round++){
-      const payload = buildPayload(session, bot, useTools, { omitHistoryImages: omitHistory });
+      const payload = buildPayload(session, bot, useTools,
+        { omitHistoryImages: omitHistory, omitAllImages: omitAll });
       const turn = await runOneRound(session, bot, payload);
-      /* 接口对「带历史图片的请求」回了空（HTTP 200 却一个字没有、token 照扣）：
-         去掉早先消息里的图片、只留本轮这张，再试一次。这不是报错，值得自动兜一次。 */
-      if(turn.empty && !omitHistory && hasHistoryImages(session)){
+      /* 接口对「带图片的请求」回了空（HTTP 200 却一个字没有、token 照扣）：
+         第一层先去早先消息里的图片、只留本轮这张；仍空则第二层连本轮也去掉，退成纯文本，
+         至少保证用户能拿到回答。两次降级各只做一次，不循环。 */
+      if(turn.empty && hasHistoryImages(session) && !omitHistory && !omitAll){
         omitHistory = true;
         if(bot.emptyHint){ bot.emptyHint = false; bot.content = ""; bot.reasoning = ""; }
         pushTrace(bot, { k: "run", n: "接口对图片没有返回内容",
           d: "已去掉早先消息里的图片，只保留本轮图片重试一次" });
         diag("chat-retry", "空响应且上下文含历史图片，改为不带历史图片重试");
+        round--;
+        continue;
+      }
+      if(turn.empty && !omitAll && hasTurnImages(session)){
+        omitAll = true;
+        omitHistory = true;
+        if(bot.emptyHint){ bot.emptyHint = false; bot.content = ""; bot.reasoning = ""; }
+        pushTrace(bot, { k: "run", n: "这张图仍然没有返回内容",
+          d: "已改用纯文本重试一次；如果这次有回答，说明当前模型读不了这张图" });
+        diag("chat-retry", "空响应，连本轮图片也去掉，改用纯文本重试");
         round--;
         continue;
       }
