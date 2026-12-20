@@ -56,6 +56,8 @@ final class ChatClient: NSObject {
         let startedAt = Date()
         var firstByteAt: Date?
         var bytes = 0
+        /// 已解析出的正文字符数（含思考），用来发现「HTTP 200 但什么都没吐」
+        var chars = 0
         var flags = RequestFlags()
         var retry: ((RequestFlags) -> Void)?
         /// 流式 tool_calls：按 index 拼 name / arguments
@@ -481,6 +483,7 @@ final class ChatClient: NSObject {
                 lock.lock()
                 state.pendingDelta += content
                 state.pendingReason += reasoning
+                state.chars += content.count + reasoning.count
                 lock.unlock()
             }
         }
@@ -824,6 +827,18 @@ extension ChatClient: URLSessionDataDelegate {
             return
         }
 
+        // 2xx 但一个正文字符都没有、也没有工具调用：多半是请求体被网关吞掉、
+        // 模型名不认识、或接口用 200 返回了非流式的错误体。
+        // 原来这里会静默成功，页面上只留一个空气泡，用户完全看不到原因。
+        if state.chars == 0 && state.toolCalls.isEmpty {
+            let hint = state.bytes == 0
+                ? "接口没有任何返回（连接被服务端关闭）"
+                : "接口返回了 \(state.bytes) 字节，但没有解析出正文"
+            logEnd("空响应：" + hint)
+            emitError(state.reqId, hint + "。可先试：新建对话、去掉图片重发，或换一个模型。")
+            stopFlushTimerIfIdle()
+            return
+        }
         logEnd("正常")
         flush(state: state)
         emitToolCalls(state)

@@ -2323,7 +2323,7 @@ const LS_DRAFT= "comate.drafts.v1";
 /* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
 const LS_LIVE = "comate.live.v1";
 
-const APP_VERSION = "1.6.1";
+const APP_VERSION = "1.6.2";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -5440,6 +5440,9 @@ function buildPayload(session, bot, withTools){
   // 这家接口以前学到的能力记得：native 侧直接跳过不认的字段，不再拿 400 试错
   const caps = capsFor(cfg.base_url, cfg.model);
   if(caps) payload.caps = caps;
+  // 记请求体体积：图片多、历史长时最容易超网关上限，日志里要有这个数
+  try{ diag("payload-body", "请求体 " + fmtBytes(JSON.stringify(payload).length)
+       + " · 消息 " + messages.length + " 条"); }catch(e){}
   return payload;
 }
 
@@ -5699,6 +5702,13 @@ async function runOneRound(session, bot, payload){
     await drain();
     if(rafId) cancelFrame(rafId);
     scheduled = false;
+  }
+  // 兜底：流正常结束却一个字都没有（服务端 200 空响应、或请求体被网关吞掉），
+  // 不要让用户只看到一个空气泡 —— 直接说清现象和可以马上试的办法。
+  if(!failed && !bot.content && !bot.reasoning){
+    failed = "接口没有返回任何内容";
+    bot.content = "⚠️ 这一轮没有收到任何内容。可以按顺序试：① 新建对话再问；② 去掉图片后重发；③ 换一个模型。";
+    diag("chat-empty", "流已结束但正文与思考都为空");
   }
   return { tools: failed ? [] : turnTools, failed: failed };
 }
