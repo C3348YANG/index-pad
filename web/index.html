@@ -1944,6 +1944,9 @@ body.streaming .cursor{animation-duration:1.2s;}
           <button class="btn-clear" id="btnClearCache">清除缓存</button>
           <div class="cache-tip" style="margin-top:14px">接口能力记忆记录每个接口不认的字段（如不认 tools），关闭后下次请求会重新试一遍。当前共 <b id="capsCount">0</b> 条。</div>
           <button class="btn-clear" id="btnClearCaps">清除能力记忆</button>
+
+          <div class="cache-tip" style="margin-top:14px">遇到「发了消息没有回答」「图片发不出去」这类问题，导出诊断日志：里面记录了每一次请求的规模、接口返回与错误，<b>不含 API Key，也不含聊天正文</b>。</div>
+          <button class="btn-ghost" id="btnExportDiag" style="width:100%">导出诊断日志</button>
         </div>
 
       </div>
@@ -2327,6 +2330,7 @@ const S = {
   sessions: [],
   currentId: null,
   streaming: false,
+  sending: false,                       // 发送准备阶段上锁，防连点重复入队
   streamSid: null,                      // 正在生成回答的会话 id（切走不中断）
   streams: 0,                           // 活跃流数量，用于保活计数
   reqId: null,
@@ -2347,6 +2351,118 @@ const scroller = $("scroller");
 const thread = $("thread");
 const input = $("input");
 const sendBtn = $("sendBtn");
+
+/* ================= 诊断日志（1.6.1） ================= */
+/* 干什么：iPad 上出现「发出请求却没有任何回答」时，能把现场带走。
+   记录关键节点（发送 / 请求体摘要 / 原生回调 / 错误 / 存储降级），
+   每条同时转发给原生落盘 —— 即使 WebContent 进程被系统回收，
+   日志也还在原生文件里；导出时两端日志会合并成一个 txt。 */
+const DIAG_MAX = 800;
+const DIAG = { lines: [], lowMem: 0 };
+
+function diagClock(t){
+  const d = new Date(t || Date.now());
+  const p = function(n, w){ return String(n).padStart(w || 2, "0"); };
+  return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + "." + p(d.getMilliseconds(), 3);
+}
+
+function diag(kind, msg, extra){
+  const entry = { t: Date.now(), k: String(kind || "ev"), m: String(msg == null ? "" : msg) };
+  DIAG.lines.push(entry);
+  if(DIAG.lines.length > DIAG_MAX) DIAG.lines.splice(0, DIAG.lines.length - DIAG_MAX);
+  try{
+    nativeCall("diag", [entry.k, entry.m.slice(0, 800),
+                        extra ? JSON.stringify(extra).slice(0, 1500) : ""]);
+  }catch(e){}
+  return entry;
+}
+
+/* 附件摘要：只看大小和有没有真图，绝不把 base64 写进日志 */
+function diagAtts(list){
+  return (list || []).map(function(a){
+    if(!a) return "?";
+    if(a.kind === "text") return "text:" + (a.name || "") + "(" + (a.size || 0) + "B)";
+    return "img:" + (a.name || "") + "(" + (a.size || 0) + "B,dataUrl "
+         + (a.dataUrl ? a.dataUrl.length : 0) + (",expired" + (a.expired ? 1 : 0)) + ")";
+  }).join(" | ");
+}
+
+function diagReport(){
+  const cfg = getCfg();
+  const s = currentSession();
+  const caps = capsFor(cfg.base_url, cfg.model);
+  const head = [
+    "Index 诊断日志（iPad）",
+    "生成时间：" + new Date().toLocaleString(),
+    "页面版本：" + APP_VERSION + (window.__iosVersion ? " / 原生 " + window.__iosVersion : ""),
+    "运行环境：" + navigator.userAgent,
+    "屏幕：" + screen.width + "×" + screen.height + " · dpr " + (window.devicePixelRatio || 1)
+      + " · " + (isWide() ? "横屏" : "竖屏"),
+    "接口：" + (cfg.base_url ? hostOf(cfg.base_url) : "(未配置)") + " · 模型 " + (cfg.model || "(未配置)"),
+    "能力记忆：" + (caps ? (capsOffText(caps) || "字段全支持") : "无记录"),
+    "本地存储：" + fmtBytes(localSize()) + " · 会话 " + S.sessions.length + " 个"
+      + " · 当前会话消息 " + (s ? (s.messages || []).length : 0) + " 条",
+    "页面回收重载：" + (window.__crashReloads == null ? "未知" : window.__crashReloads)
+      + " 次 · 内存告警 " + DIAG.lowMem + " 次",
+    "",
+    "—— 事件（" + DIAG.lines.length + " 条）——"
+  ];
+  const body = DIAG.lines.map(function(l){ return diagClock(l.t) + " [" + l.k + "] " + l.m; });
+  const tail = [];
+  if(s){
+    tail.push("", "—— 当前会话骨架（" + s.id + "）——");
+    (s.messages || []).slice(-14).forEach(function(m, i){
+      tail.push((i + 1) + ". " + m.role
+        + " · 正文 " + String(m.content || "").length + " 字"
+        + (m.reasoning ? " · 思考 " + String(m.reasoning).length + " 字" : "")
+        + (m.usage ? " · " + (m.usage.total || 0) + " tok" : "")
+        + (m.elapsed ? " · " + (Math.round(m.elapsed / 100) / 10) + " s" : "")
+        + (m.streaming ? " · 仍在流式" : "")
+        + (Array.isArray(m.trace) && m.trace.length ? " · trace " + m.trace.length : "")
+        + (Array.isArray(m.attachments) && m.attachments.length ? " · 附件 " + diagAtts(m.attachments) : ""));
+    });
+  }
+  return head.concat(body, tail).join("\n") + "\n";
+}
+
+function exportDiag(){
+  diag("export", "用户导出诊断日志");
+  const text = diagReport();
+  const d = new Date();
+  const p = function(n){ return String(n).padStart(2, "0"); };
+  const name = "Index-诊断日志-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
+             + "-" + p(d.getHours()) + p(d.getMinutes()) + ".txt";
+  const hasNativeSave = !!(window.AndroidChat && window.AndroidChat.saveFile) || !!iosHandler();
+  if(hasNativeSave){
+    // 原生会把「原生日志」追加进同一个文件，再弹系统分享（存到文件 / 发给自己）
+    nativeCall("saveFile", [name, "text/plain; charset=utf-8", utf8Base64(text)]);
+    toast("日志已生成，选择「存储到文件」或直接发出去");
+    return;
+  }
+  // 浏览器调试环境（没有原生保存接口）：直接下载
+  try{
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }catch(e){
+    console.warn("[diag] 导出失败", e);
+    toast("当前环境无法直接保存日志");
+  }
+}
+
+window.addEventListener("error", function(e){
+  if(!e) return;
+  diag("js-error", e.message || "脚本错误",
+       { file: e.filename || "", line: e.lineno || 0, col: e.colno || 0 });
+});
+window.addEventListener("unhandledrejection", function(e){
+  const r = e && e.reason;
+  diag("js-reject", String((r && (r.message || r)) || "未处理的 Promise 拒绝"));
+});
+
 
 /* ================= 原生桥抽象：Android 同步接口 / iOS 消息通道 ================= */
 function iosHandler(){
@@ -2435,6 +2551,7 @@ function openSecret(stored){
 window.__thinkDomCap = 24000;
 window.__lowMemory = function(){
   window.__thinkDomCap = 8000;
+  try{ DIAG.lowMem++; diag("memory", "收到系统内存告警，页面自行瘦身"); }catch(e){}
   // 1) 放掉放大图副本、令牌表里的大图
   try{
     const z = document.getElementById("zoomImg");
@@ -3270,7 +3387,7 @@ function sigOf(s){
   return sig;
 }
 
-function serializeSession(s){
+function serializeSession(s, dropImages){
   return {
       id: s.id, title: s.title, ts: s.ts,
       messages: s.messages.map(function(m){
@@ -3303,7 +3420,8 @@ function serializeSession(s){
         if(!m.attachments || !m.attachments.length) return base;
         base.attachments = m.attachments.map(function(a){
           if(a.kind === "image"){
-            const big = (a.dataUrl || "").length > IMG_KEEP;
+            // dropImages：存储空间不足时的降级副本，只留缩略图
+            const big = !!dropImages || (a.dataUrl || "").length > IMG_KEEP;
             return { kind:"image", name:a.name, dataUrl: big ? "" : (a.dataUrl || ""), thumb: a.thumb || "", expired: big };
           }
           return { kind:"text", name:a.name, text:(a.text||"").slice(0,20000), size:a.size||0 };
@@ -3314,10 +3432,14 @@ function serializeSession(s){
 }
 
 /* 整体序列化：没变的会话直接用缓存里的字符串 */
-function serializeSessions(){
+function serializeSessions(dropImages){
   const live = new Set();
   const parts = S.sessions.slice(0, 60).map(function(s){
     live.add(s.id);
+    // 降级副本不进缓存：它只是这一次写入用的，不能覆盖正常签名
+    if(dropImages){
+      try{ return JSON.stringify(serializeSession(s, true)); }catch(e){ return "null"; }
+    }
     const sig = sigOf(s);
     const hit = sessCache.get(s.id);
     if(hit && hit.sig === sig) return hit.json;
@@ -3388,6 +3510,12 @@ function liveRestore(){
     if((o.content || "").length > String(m.content || "").length) m.content = o.content;
     if((o.reasoning || "").length > String(m.reasoning || "").length) m.reasoning = o.reasoning;
     m.restored = true;
+    diag("restore", "重开后接回未完成的回答 · 正文 " + String(m.content || "").length
+         + " 字 · 思考 " + String(m.reasoning || "").length + " 字");
+  }else if(m && m.streaming === false){
+    diag("restore", "发现旧的流式草稿，但对应消息已不是进行中，已清理");
+  }else{
+    diag("restore", "旧的流式草稿找不到对应消息，已清理");
   }
   liveClear();
 }
@@ -3397,18 +3525,15 @@ function persist(){
     localStorage.setItem(LS_SESS, serializeSessions());
     if(S.currentId) localStorage.setItem(LS_CUR, S.currentId);
   }catch(e){
-    // 空间不足时降级：清掉所有附件再存一次
+    // 空间不足时降级：只在「存储副本」里丢掉图片，内存里的会话保持完整。
+    // 1.6.1 修：原来会就地清空 m.attachments 的 dataUrl 并标 expired，
+    // 而 persist() 在发送前调用 —— 刚发的图片就这样变成了「重发可识别」，
+    // 紧接着的请求也变成纯文字，模型自然说看不到图。
+    diag("persist", "存储写入失败，降级为无图版本", { err: String((e && e.name) || e) });
     try{
-      S.sessions.forEach(function(s){
-        s.messages.forEach(function(m){
-          if(m.attachments) m.attachments = m.attachments.map(function(a){
-            return a.kind === "image" ? { kind:"image", name:a.name, dataUrl:"", thumb:a.thumb||"", expired:true }
-                                       : a;
-          });
-        });
-      });
-      localStorage.setItem(LS_SESS, serializeSessions());
+      localStorage.setItem(LS_SESS, serializeSessions(true));
     }catch(e2){
+      diag("persist", "降级后仍然写入失败", { err: String((e2 && e2.name) || e2) });
       try{ localStorage.setItem(LS_SESS, "[]"); }catch(e3){}
     }
   }
@@ -4339,6 +4464,8 @@ window.__nativePhotos = function(list){
     autoGrow();
     if(added){
       const dim = (added === 1 && last && last.width && last.height) ? last.width + "×" + last.height + " · " : "";
+      diag("photo", "原生回传图片 " + added + " 张 · " + fmtBytes(bytes)
+           + (last && last.width ? " · " + last.width + "×" + last.height : ""));
       toast((added === 1 ? "已添加图片 · " : "已添加 " + added + " 张图片 · ") + dim + fmtBytes(bytes));
     }
   }catch(e){ console.warn("[photos]", e); }
@@ -5109,7 +5236,17 @@ async function runTool(call, session){
 }
 
 /* ================= 发送 ================= */
+/* 连点保护：发送前的准备阶段有 await（读能力记忆、确认弹窗），
+   中间不设锁的话，快速点两下会各自入队一次 —— 就是同一句话出现两条、
+   两条都在等回答的原因（1.6.1）。 */
 async function send(){
+  if(S.sending) return;
+  S.sending = true;
+  try{ await sendCore(); }
+  finally{ S.sending = false; }
+}
+
+async function sendCore(){
   const text = input.value.trim();
   if(busyHere()) return;
   if(busyAny()){ toast("另一个对话正在生成，等它完成或回去点停止"); return; }
@@ -5127,6 +5264,9 @@ async function send(){
   if(imgCount && !(await visionGuard(_cfg, imgCount))) return;
 
   const atts = pending.slice();
+  diag("send", "准备发送 · 正文 " + text.length + " 字 · 附件 " + atts.length
+       + " 个 · 工具 " + (toolsOn() ? "开" : "关") + " · 推理 " + (thinkingOn() ? "开" : "关"),
+       { host: hostOf(_cfg.base_url), model: _cfg.model, atts: diagAtts(atts) });
   pending = [];
   renderPending();
 
@@ -5267,6 +5407,25 @@ function buildPayload(session, bot, withTools){
     if(parts.length === 1 && parts[0].type === "text"){ messages.push({ role: "user", content: parts[0].text }); return; }
     messages.push({ role: "user", content: parts });
   });
+
+  // 诊断：图片到底有没有进请求体（最容易被存储降级、过期标记弄丢的一步）
+  try{
+    let imgN = 0, imgChars = 0;
+    messages.forEach(function(m){
+      if(!Array.isArray(m.content)) return;
+      m.content.forEach(function(p){
+        if(p && p.type === "image_url"){
+          imgN++;
+          imgChars += String((p.image_url && p.image_url.url) || "").length;
+        }
+      });
+    });
+    diag("payload", "请求体：消息 " + messages.length + " 条 · 图片 " + imgN + " 张"
+         + (imgN ? "（base64 " + fmtBytes(imgChars) + "）" : "")
+         + " · 工具 " + (withTools ? "带" : "不带")
+         + " · 推理 " + (thinkingOn() ? "开" : "关"),
+         { model: cfg.model, host: hostOf(cfg.base_url) });
+  }catch(e){}
 
   const payload = {
     base_url: cfg.base_url,
@@ -5488,14 +5647,36 @@ async function runOneRound(session, bot, payload){
 
   liveTrack(session.id, bot);   // 边收边存：进程被回收也不丢已经吐出来的内容
 
+  const t0 = Date.now();
+  let firstAt = 0, chunkN = 0, charN = 0, reasonN = 0;
   const handle = NativeChat.chat(payload, {
-    onDelta: d => { bot.content += d; liveSave(false); paint(); },
-    onReason: r => { bot.reasoning += r; liveSave(false); paint(); },
+    onDelta: d => {
+      if(!firstAt) firstAt = Date.now();
+      chunkN++; charN += d.length;
+      bot.content += d; liveSave(false); paint();
+    },
+    onReason: r => {
+      if(!firstAt) firstAt = Date.now();
+      reasonN += r.length;
+      bot.reasoning += r; liveSave(false); paint();
+    },
     onUsage: u => { bot.usage = u; },
     onTrace: t => { pushTrace(bot, { k: "run", n: (t && t.text) || "重试请求", bad: !!(t && t.bad) }); },
     onTools: calls => { turnTools = calls; },
   });
   S.reqId = handle.id;
+  diag("chat", "请求已发出 · reqId=" + handle.id + " · 消息 " + payload.messages.length + " 条",
+       { tools: (payload.tools || []).length });
+
+  /* 20 秒一个字都没收到：把状态写进界面，别让用户只看到一个「处理附件」以为卡死。
+     这一条同时会进日志，下次导出就能看到「发出去了但接口没回应」。 */
+  const waitTimer = setTimeout(function(){
+    if(firstAt) return;
+    diag("chat", "已发出 20 秒，仍未收到任何内容");
+    pushTrace(bot, { k: "run", n: "已等待 20 秒仍未收到响应",
+      d: "请求已发出，接口没有返回任何字（常见于图片过大、接口不读图、或服务端挂起）" });
+    refreshTrace(bot);
+  }, 20000);
 
   let failed = null;
   try{
@@ -5511,6 +5692,10 @@ async function runOneRound(session, bot, payload){
       failed = msg;
     }
   }finally{
+    clearTimeout(waitTimer);
+    diag("chat-end", "本轮结束 · " + (failed ? "失败：" + failed : "正常")
+         + (firstAt ? " · 首包 " + (firstAt - t0) + " ms" : " · 始终没收到内容")
+         + " · chunk " + chunkN + " · 正文 " + charN + " 字 · 思考 " + reasonN + " 字");
     await drain();
     if(rafId) cancelFrame(rafId);
     scheduled = false;
@@ -5584,6 +5769,10 @@ async function requestChat(session, bot){
     sealTrace(bot);
     liveClear();      // 正式内容已进 localStorage，流式草稿不再需要
     bot.elapsed = Math.max(1, Date.now() - (bot.startedAt || Date.now()));
+    diag("request", "整轮结束 · " + (failed ? "失败" : "完成")
+         + " · 正文 " + String(bot.content || "").length + " 字"
+         + " · 思考 " + String(bot.reasoning || "").length + " 字"
+         + " · 耗时 " + Math.round(bot.elapsed / 100) / 10 + " s");
     if(S.streamSid === session.id){
       S.streamSid = null;
       S.reqId = null;
@@ -6262,6 +6451,9 @@ async function doClearCaps(){
 }
 $("btnClearCaps").addEventListener("click", doClearCaps);
 
+/* 导出诊断日志：页面日志 + 原生日志合并成一个 txt，走系统分享 */
+if($("btnExportDiag")) $("btnExportDiag").addEventListener("click", exportDiag);
+
 /* ================= 安全验证（Authenticator） ================= */
 function renderQr(uri){
   const holder = $("qrHolder");
@@ -6836,6 +7028,7 @@ $("otpInput").addEventListener("keydown", function(e){
 
 /* 从后台回到前台时检查是否需要重新验证 */
 window.__nativeResume = function(){
+  diag("resume", "App 回到前台");
   if(needLock()) showLock();
 };
 
@@ -6910,6 +7103,10 @@ function init(){
   if(!S.providers.length){
     setTimeout(function(){ openSheet(); toast("先添加一个模型配置就能用了"); }, 600);
   }
+
+  diag("boot", "页面启动 · 会话 " + S.sessions.length + " 个 · 存储 " + fmtBytes(localSize())
+       + " · 版本 " + APP_VERSION,
+       { w: screen.width, h: screen.height, crashReloads: window.__crashReloads });
 }
 
 /* 键盘/分屏：用 visualViewport 高度驱动 --app-h，避免 iPad 上被键盘顶飞 */

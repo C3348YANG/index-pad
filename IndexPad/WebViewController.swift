@@ -25,6 +25,7 @@ final class WebViewController: UIViewController {
     /// 尽量赶在 WebContent 被系统回收之前把内存降下来。
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        DiagLog.shared.add("[原生] 收到内存告警")
         webView?.evaluateJavaScript("window.__lowMemory && window.__lowMemory()", completionHandler: nil)
     }
 
@@ -89,6 +90,7 @@ final class WebViewController: UIViewController {
     private var crashReloads: [Date] = []
 
     fileprivate func reloadAfterCrash() {
+        DiagLog.shared.add("[原生] WebContent 被系统回收，准备重载页面")
         let now = Date()
         crashReloads = crashReloads.filter { now.timeIntervalSince($0) < 60 }
         guard crashReloads.count < 3 else {
@@ -241,7 +243,14 @@ final class WebViewController: UIViewController {
     /// 裁剪（或跳过）后的图压缩并发回页面，然后由调用方继续下一张
     private func encodeAndSend(_ image: UIImage, name: String) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self = self, let entry = self.encodeEntry(image, name: name) else { return }
+            guard let self = self, let entry = self.encodeEntry(image, name: name) else {
+                DiagLog.shared.add("[原生] 图片编码失败 name=\(name)")
+                return
+            }
+            if let d = entry["dataUrl"] as? String {
+                DiagLog.shared.add("[原生] 图片编码完成 name=\(name) \(entry["width"] ?? 0)×\(entry["height"] ?? 0)"
+                                   + " dataUrl=\(d.count) 字符")
+            }
             let payload: [[String: Any]] = [entry]
             DispatchQueue.main.async {
                 guard let webView = self.webView,
@@ -348,9 +357,20 @@ final class WebViewController: UIViewController {
     private var lastSavedURL: URL?
 
     fileprivate func saveFileToIndex(name: String, mime: String, base64: String) {
-        guard let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters), !data.isEmpty else {
+        guard var data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters), !data.isEmpty else {
             showAlert("保存失败：内容为空")
             return
+        }
+        // 导出诊断日志：把原生日志接在页面日志后面，用户只需发一个文件
+        if name.hasPrefix("Index-诊断日志") {
+            let native = DiagLog.shared.snapshot()
+            var tail = "\n\n================ 原生日志（网络层 / 进程 / 内存） ================\n"
+            if native.isEmpty {
+                tail += "（原生日志为空：本次运行还没有网络请求或异常）\n"
+            } else {
+                tail += native + "\n"
+            }
+            if let more = tail.data(using: .utf8) { data.append(more) }
         }
         let fm = FileManager.default
         guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
@@ -425,6 +445,10 @@ final class WebViewController: UIViewController {
             pickPhotos()
         case "signingInfo":
             injectSigningInfo()
+        case "diag":
+            // 页面侧的关键事件（发送 / 请求体 / 原生回调 / 错误）转到原生日志落盘
+            let extra = str(2)
+            DiagLog.shared.add("[页面] " + str(0) + " " + str(1) + (extra.isEmpty ? "" : " | " + extra))
         case "statusBarDark":
             // 页面主题变了：浅色底要深色字，否则状态栏白字看不见
             setPageLight(!bool(0))
@@ -456,7 +480,11 @@ extension WebViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // 注入原生缓存大小（供「设置 → 存储与缓存」显示）
         let json = ChatClient.shared.cacheSizeJSON()
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         let script = "window.__iosCacheSize = \(jsLiteral(json));"
+            + " window.__iosVersion = \(jsLiteral(version + " (" + build + ")"));"
+            + " window.__crashReloads = \(crashReloads.count);"
         webView.evaluateJavaScript(script, completionHandler: nil)
         // 首页展示签名剩余有效期
         injectSigningInfo()
@@ -466,6 +494,7 @@ extension WebViewController: WKNavigationDelegate {
     /// 不处理的话页面会变成一片空白，用户看到的就是「思考到一半直接退出、没有回答」。
     /// 存储都在 localStorage 里，重载后页面会把写了一半的回答标成「被系统中断」。
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        DiagLog.shared.add("[原生] webViewWebContentProcessDidTerminate")
         reloadAfterCrash()
     }
 

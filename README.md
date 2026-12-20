@@ -118,7 +118,7 @@ ipad/
 
 前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**：Android 走 `window.AndroidChat` 同步接口，iOS 走 `WKScriptMessageHandler`（`cmd` + `args`）。
 
-Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `cacheSize` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）/ `fetchText`（1.4.0 新增，供 `web_fetch` 工具抓网页）/ `signingInfo` / `statusBarDark`（1.6.0 新增，状态栏文字跟随页面主题）。
+Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `cacheSize` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）/ `fetchText`（1.4.0 新增，供 `web_fetch` 工具抓网页）/ `signingInfo` / `statusBarDark`（1.6.0 新增，状态栏文字跟随页面主题）/ `diag`（1.6.1 新增，页面事件转原生日志）。
 
 1.3.5 新增相册能力：点输入框左侧 ＋ 弹出网页层「相册（图片）/ 文件（文本、文档等）」面板——相册走原生 `PHPickerViewController`（多选、不需要相册权限），选完先逐张弹裁剪框（拖框移动、拖四角/四边缩放、三分线，可「完成裁剪 / 跳过裁剪 / 取消」），裁完按「无损优先」策略编码（长边 ≤ 2560px，PNG 能装进 1.8 MB 就无损、装不下退 JPEG 95/93/90）后以 base64 回传 `window.__nativePhotos()` 进附件栏；文件仍走 `UIDocumentPickerViewController`。
 
@@ -130,6 +130,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ## 四、功能清单（与手机版 1.6.1 一致）
 
+- 诊断日志（1.6.1 iPad）：设置 → 存储与缓存 → **导出诊断日志**，把「发送 / 请求体规模（含图片张数与 base64 体积）/ 原生回调 / HTTP 状态 / 首字节耗时 / 错误 / 内存告警 / 页面重载」合并成一个 txt 并弹系统分享。页面事件同时转发到原生落盘（`Documents/Index/diag-native.log`），WebContent 被回收也不丢现场；日志**不含 API Key，也不含聊天正文**。
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
 - KaTeX 离线数学公式（`$…$`、`$$…$$`、`\(…\)`、`\[…\]`）
@@ -286,6 +287,14 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 ---
 
 ## 七、更新记录
+
+### 1.6.1（Build 43）· 图片消息没有回答：修两个真 bug + 加诊断日志
+
+1. **存储降级不再毁掉内存里的图片**：`persist()` 遇到 localStorage 配额不足时，原来会就地清空 `attachments` 的 `dataUrl` 并标 `expired`。而它在发送前调用，刚发的图像立刻变成「（重发可识别）」，`buildPayload` 随后把它过滤掉，请求就退化成纯文字。现在降级只作用于「存储副本」，内存中的图片完整保留。
+2. **发送锁**：准备阶段有 `await`（读能力记忆 / 确认弹窗），连点两下会各自入队一次，同一句话就会出现两条。
+3. **诊断日志**：设置 → 存储与缓存 → 导出诊断日志，页面侧与原生日志合并成一个 txt。
+4. **20 秒无响应提示**：请求发出后 20 秒一个字都没收到，会在消息上方标出来，不再只显示一行「处理附件」。
+
 
 ### 1.3.1（Build 2）— 修复「重开 App 后模型配置和历史记录消失」
 

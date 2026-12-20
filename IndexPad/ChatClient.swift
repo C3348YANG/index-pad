@@ -16,8 +16,10 @@ final class ChatClient: NSObject {
 
     static let shared = ChatClient()
 
-    private static let userAgent =
-        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.6.0"
+    private static let userAgent: String = {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.6.1"
+        return "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/\(v)"
+    }()
 
     private var session: URLSession!
     private let lock = NSLock()
@@ -50,6 +52,10 @@ final class ChatClient: NSObject {
         var httpStatus = 0
         var errorBody = ""
         var fatalError: String?
+        /// 诊断用：发出时间 / 首个字节时间 / 累计字节数
+        let startedAt = Date()
+        var firstByteAt: Date?
+        var bytes = 0
         var flags = RequestFlags()
         var retry: ((RequestFlags) -> Void)?
         /// 流式 tool_calls：按 index 拼 name / arguments
@@ -115,6 +121,22 @@ final class ChatClient: NSObject {
             emitTrace(reqId, "沿用上次记忆，本次直接不带 " + remembered.joined(separator: " / "))
         }
 
+        // 诊断：图片到底有没有进入请求体（这一步在 iPad 上最容易出问题）
+        var imageCount = 0
+        var imageChars = 0
+        for m in messages {
+            guard let parts = m["content"] as? [[String: Any]] else { continue }
+            for p in parts where (p["type"] as? String) == "image_url" {
+                imageCount += 1
+                imageChars += ((p["image_url"] as? [String: Any])?["url"] as? String)?.count ?? 0
+            }
+        }
+        let host = URL(string: normalizeBase(baseUrl))?.host ?? baseUrl
+        let toolDesc = tools.isEmpty ? "无" : "\(tools.count) 个"
+        let imgDesc = imageCount > 0 ? "（base64 \(imageChars) 字符）" : ""
+        DiagLog.shared.add("chat 开始 req=\(reqId) 模型=\(model) 主机=\(host) 消息=\(messages.count) 条"
+                           + " 图片=\(imageCount) 张" + imgDesc + " 工具=" + toolDesc)
+
         let url = normalizeBase(baseUrl)
         // 与 Android 一致：tools / stream_options / thinking 逐个降级重试，最多四轮
         let makeBody: (RequestFlags) -> Data = { [weak self] flags in
@@ -140,6 +162,7 @@ final class ChatClient: NSObject {
             states.removeValue(forKey: task.taskIdentifier)
         }
         lock.unlock()
+        if task != nil { DiagLog.shared.add("用户取消 req=\(reqId)") }
         task?.cancel()
         stopFlushTimerIfIdle()
     }
@@ -285,6 +308,11 @@ final class ChatClient: NSObject {
         var req = URLRequest(url: u)
         req.httpMethod = "POST"
         req.httpBody = body
+        DiagLog.shared.add("POST \(u.host ?? "") 请求体=\(body.count) 字节"
+                           + " flags(tools=\(flags.tools) usage=\(flags.usage) thinking=\(flags.thinking))")
+        if body.isEmpty {
+            DiagLog.shared.add("警告：请求体为空，JSON 序列化可能失败")
+        }
         req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         req.setValue("text/event-stream, application/json", forHTTPHeaderField: "Accept")
         req.setValue("Bearer \(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))",
@@ -679,10 +707,15 @@ extension ChatClient: URLSessionDataDelegate {
                     didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         lock.lock()
-        if let state = states[dataTask.taskIdentifier] {
+        let state = states[dataTask.taskIdentifier]
+        if let state = state {
             state.httpStatus = (response as? HTTPURLResponse)?.statusCode ?? 0
         }
         lock.unlock()
+        if let state = state {
+            let type = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? ""
+            DiagLog.shared.add("响应 req=\(state.reqId) status=\(state.httpStatus) type=\(type)")
+        }
         completionHandler(.allow)
     }
 
@@ -691,6 +724,12 @@ extension ChatClient: URLSessionDataDelegate {
         let state = states[dataTask.taskIdentifier]
         lock.unlock()
         guard let state = state else { return }
+        if state.firstByteAt == nil {
+            state.firstByteAt = Date()
+            let ms = Int(Date().timeIntervalSince(state.startedAt) * 1000)
+            DiagLog.shared.add("首个字节 req=\(state.reqId) 耗时 \(ms)ms")
+        }
+        state.bytes += data.count
 
         // 非 2xx：先攒起来，结束时统一作为错误信息返回
         if state.httpStatus != 0 && !(200..<300).contains(state.httpStatus) {
@@ -720,14 +759,25 @@ extension ChatClient: URLSessionDataDelegate {
 
         guard let state = state else { return }
 
+        let ms = Int(Date().timeIntervalSince(state.startedAt) * 1000)
+        let firstMs = state.firstByteAt.map { Int($0.timeIntervalSince(state.startedAt) * 1000) } ?? -1
+        let firstDesc = firstMs < 0 ? "无（未收到任何内容）" : "\(firstMs)ms"
+        func logEnd(_ result: String) {
+            DiagLog.shared.add("结束 req=\(state.reqId) \(result) 状态=\(state.httpStatus)"
+                               + " 总耗时=\(ms)ms 首字节=" + firstDesc
+                               + " 收到=\(state.bytes) 字节")
+        }
+
         // 取消
         if let error = error as NSError?, error.code == NSURLErrorCancelled {
+            logEnd("已取消")
             stopFlushTimerIfIdle()
             return
         }
         // 网络错误
         if let error = error {
             flush(state: state)
+            logEnd("网络错误：" + Self.describe(error))
             emitError(state.reqId, Self.describe(error))
             stopFlushTimerIfIdle()
             return
@@ -739,6 +789,7 @@ extension ChatClient: URLSessionDataDelegate {
             var flags = state.flags
             if flags.tools && Self.toolsUnsupported(raw) {
                 flags.tools = false
+                logEnd("HTTP 异常，降级去掉 tools 重试")
                 emitTrace(state.reqId, "接口不支持工具调用参数，已去掉 tools 重试")
                 state.retry?(flags)
                 stopFlushTimerIfIdle()
@@ -746,6 +797,7 @@ extension ChatClient: URLSessionDataDelegate {
             }
             if flags.thinking && Self.thinkingUnsupported(raw) {
                 flags.thinking = false
+                logEnd("HTTP 异常，降级去掉推理开关重试")
                 emitTrace(state.reqId, "接口不认推理开关，已自动去掉重试")
                 state.retry?(flags)
                 stopFlushTimerIfIdle()
@@ -753,22 +805,26 @@ extension ChatClient: URLSessionDataDelegate {
             }
             if flags.usage && Self.usageUnsupported(raw) {
                 flags.usage = false
+                logEnd("HTTP 异常，降级去掉 stream_options 重试")
                 emitTrace(state.reqId, "接口不认 token 用量扩展，已自动去掉并重试")
                 state.retry?(flags)
                 stopFlushTimerIfIdle()
                 return
             }
+            logEnd("HTTP 异常：" + message)
             emitError(state.reqId, message)
             stopFlushTimerIfIdle()
             return
         }
         // 流内错误
         if let fatal = state.fatalError {
+            logEnd("流内错误：" + fatal)
             emitError(state.reqId, fatal)
             stopFlushTimerIfIdle()
             return
         }
 
+        logEnd("正常")
         flush(state: state)
         emitToolCalls(state)
         // 本轮成功：把最终字段状态回给页面存起来（失败不记，避免把偶发故障固化）

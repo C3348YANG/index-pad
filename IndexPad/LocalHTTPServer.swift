@@ -106,6 +106,7 @@ final class LocalHTTPServer {
         // 成功时保留监听；替换前先释放旧实例
         listener?.cancel()
         listener = l
+        DiagLog.shared.add("[原生] 本地服务监听 \(target == nil ? "随机端口（存储源变化）" : "固定端口") \(boundPort)")
         return boundPort
     }
 
