@@ -298,6 +298,61 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .composer-foot .hint{margin:0;flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .think-mini{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-faint);cursor:pointer;}
 .think-mini:active{opacity:.7;}
+.composer-tools{
+  max-width:820px;margin:0 auto 6px;display:flex;align-items:center;gap:8px;
+  padding:0 4px;min-height:26px;
+}
+.composer-tools .hint{margin:0 0 0 auto;flex:0 1 auto;min-width:0;text-align:right;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sym-btn{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+  font-size:11px;line-height:1.6;color:var(--text-dim);padding:3px 10px;border-radius:999px;
+  border:1px solid var(--line);background:var(--bg-soft);transition:.15s;
+}
+.sym-btn:active{transform:scale(.96);}
+.sym-btn[aria-expanded="true"]{color:var(--brand);border-color:rgba(79,124,255,.5);background:rgba(79,124,255,.12);}
+
+/* ---------------- 其他符号面板 ---------------- */
+.composer{position:relative;}
+.sym-layer{
+  position:absolute;left:0;right:0;bottom:100%;padding:0 12px 8px;
+  pointer-events:none;z-index:40;
+}
+.sym-panel{
+  max-width:820px;margin:0 auto;
+  background:var(--bg-elev);border:1px solid var(--line);border-radius:18px;
+  box-shadow:0 16px 40px rgba(0,0,0,.34);
+  display:flex;flex-direction:column;overflow:hidden;
+  height:min(320px,44dvh);
+  opacity:0;transform:translateY(10px) scale(.985);transform-origin:bottom center;
+  pointer-events:none;transition:opacity .16s,transform .2s cubic-bezier(.4,0,.2,1);
+}
+.sym-panel.show{opacity:1;transform:none;pointer-events:auto;}
+.sym-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 12px 4px;}
+.sym-head b{font-size:13px;font-weight:650;letter-spacing:.3px;}
+.sym-head .icon-btn{width:28px;height:28px;margin-left:auto;}
+.sym-tabs{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 8px;}
+.sym-tab{
+  flex:0 0 auto;height:30px;display:inline-flex;align-items:center;font-size:12px;line-height:1.6;color:var(--text-dim);
+  padding:4px 11px;border-radius:999px;border:1px solid var(--line);
+  background:var(--bg-soft);white-space:nowrap;transition:.15s;
+}
+.sym-tab.on{color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand-2));border-color:transparent;}
+.sym-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 12px 14px;-webkit-overflow-scrolling:touch;}
+.sym-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;}
+.sym-item{
+  height:40px;display:flex;align-items:center;justify-content:center;
+  font-size:17px;line-height:1;color:var(--text);
+  background:var(--bg-soft);border:1px solid var(--line);border-radius:10px;
+  transition:transform .12s,border-color .12s,background .12s;
+}
+.sym-item:active{transform:scale(.94);border-color:rgba(79,124,255,.5);background:rgba(79,124,255,.12);}
+/* 已在「常用」里的符号加一个小角标，长按切换 */
+.sym-item.fav{position:relative;border-color:rgba(79,124,255,.45);}
+.sym-item.fav::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--brand);}
+.sym-empty{padding:22px 8px;text-align:center;font-size:12px;line-height:1.8;color:var(--text-faint);}
+.sym-head .sym-tip{font-size:11px;color:var(--text-faint);white-space:nowrap;}
+@media (max-width:480px){ .composer-tools .hint{display:none;} }
 .switch.mini{width:34px;height:20px;}
 .switch.mini i::after{width:14px;height:14px;top:2px;left:2px;}
 .switch.mini input:checked+i::after{transform:translateX(14px);}
@@ -548,6 +603,18 @@ html[data-theme="light"] .codeblock{background:#1e222b;}
 .modal-card p{margin:0;font-size:13px;line-height:1.7;color:var(--text-dim);word-break:break-all;}
 .modal-actions{display:flex;gap:10px;margin-top:18px;}
 .modal-actions button{flex:1;width:auto;}
+/* ---------------- 表单填写 ---------------- */
+.form-card{max-width:360px;display:flex;flex-direction:column;max-height:80dvh;}
+.form-fields{display:flex;flex-direction:column;gap:10px;margin-top:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.form-field{display:flex;flex-direction:column;gap:5px;}
+.form-label{font-size:12px;color:var(--text-dim);}
+.form-field input,.form-field textarea,.form-field select{
+  width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);
+  background:var(--bg-elev);color:var(--text);font-size:13.5px;font-family:inherit;
+  outline:none;resize:none;-webkit-appearance:none;appearance:none;
+}
+.form-field input:focus,.form-field textarea:focus,.form-field select:focus{border-color:rgba(79,124,255,.6);}
+.form-error{font-size:12px;color:#f87171;min-height:16px;margin-top:6px;}
 
 /* ---------------- 缓存信息 ---------------- */
 .cache-box{display:flex;flex-direction:column;gap:7px;padding:2px 0 2px;}
@@ -743,6 +810,27 @@ html[data-theme="light"] .seg button.on{
 
 <div class="composer">
   <div class="pending" id="pending"></div>
+  <div class="sym-layer" id="symLayer" hidden>
+    <div class="sym-panel" id="symPanel" role="dialog" aria-label="其他符号">
+      <div class="sym-head">
+        <b>其他符号</b>
+        <span class="sym-tip">长按符号可加入常用</span>
+        <button type="button" class="icon-btn" id="symClose" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="sym-tabs" id="symTabs"></div>
+      <div class="sym-body" id="symBody"></div>
+    </div>
+  </div>
+  <div class="composer-tools">
+    <label class="think-mini" title="请求时开启推理：按模型名自动选字段，接口不认时自动去掉重试">
+      <span>推理</span>
+      <span class="switch mini"><input type="checkbox" id="thinkEnabled"><i></i></span>
+    </label>
+    <button type="button" class="sym-btn" id="symBtn" aria-expanded="false" aria-controls="symPanel">其他符号</button>
+    <span class="hint" id="hint">本机直连模型接口 · 支持图片与文件</span>
+  </div>
   <div class="composer-inner">
     <button type="button" class="attach-btn" id="attachBtn" aria-label="添加图片或文件">
       <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -751,13 +839,6 @@ html[data-theme="light"] .seg button.on{
     <button id="sendBtn" aria-label="发送" disabled>
       <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
     </button>
-  </div>
-  <div class="composer-foot">
-    <span class="hint" id="hint">本机直连模型接口 · 支持图片与文件</span>
-    <label class="think-mini" title="请求时开启推理：按模型名自动选字段，接口不认时自动去掉重试">
-      <span>推理</span>
-      <span class="switch mini"><input type="checkbox" id="thinkEnabled"><i></i></span>
-    </label>
   </div>
 </div>
 
@@ -837,7 +918,7 @@ html[data-theme="light"] .seg button.on{
             <span>允许模型调用本地工具</span>
             <label class="switch"><input type="checkbox" id="toolsEnabled"><i></i></label>
           </div>
-          <div class="cache-tip">开启后请求会带上 5 个工具：当前时间、数学计算、列出附件、读取附件、生成二维码。接口不支持时会自动去掉 tools 重试，并把结果记下来。</div>
+          <div class="cache-tip">开启后请求会带上 10 个工具：当前时间、数学计算、列出附件、读取附件、生成二维码、图片网格、改图、网页抓取、写文件、表单填写。接口不支持时会自动去掉 tools 重试，并把结果记下来。</div>
           <div class="row-line" style="margin-top:8px">
             <span>接口能力记忆</span>
             <span class="tip" id="capsSummary">暂无</span>
@@ -875,6 +956,7 @@ html[data-theme="light"] .seg button.on{
             </div>
           </div>
           <div class="cache-tip" id="lockHint">开启后，打开 App 需要输入 Authenticator 里的 6 位动态码。</div>
+          <div class="cache-tip" id="secretTip"></div>
         </div>
 
         <!-- 第 3 页：存储与缓存 -->
@@ -1009,6 +1091,20 @@ html[data-theme="light"] .seg button.on{
     <div class="modal-actions">
       <button class="btn-ghost" id="modalCancel">取消</button>
       <button class="btn-danger" id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 表单填写（form_fill 工具） -->
+<div class="modal" id="formModal" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+  <div class="modal-card form-card">
+    <h3 id="formTitle">填写表单</h3>
+    <p id="formDesc"></p>
+    <div class="form-fields" id="formFields"></div>
+    <div class="form-error" id="formError"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="formCancel">取消</button>
+      <button class="btn-primary" id="formSubmit">提交</button>
     </div>
   </div>
 </div>
@@ -1248,7 +1344,7 @@ const LS_THEME= "comate.theme.v1";
 const LS_CFG  = "comate.cfg.v1";
 const LS_DRAFT= "comate.drafts.v1";
 
-const APP_VERSION = "1.3.8";
+const APP_VERSION = "1.4.0";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -1318,6 +1414,56 @@ function nativeTotpCheck(secret, code){
   }catch(e){}
   return null;
 }
+
+/* ================= 本地密钥：API Key / TOTP 密钥加密落盘 ================= */
+/* Android 端走 Keystore 里的 AES-256-GCM（原生 seal / unseal），
+   其他环境（iPad 壳、浏览器调试）没有这个接口，退回原样存。
+   内存里始终是明文，只在写 localStorage 那一刻加密，界面代码不用改。 */
+const SECRET_PREFIX = "enc1:";
+function secretBridge(){
+  try{
+    if(window.AndroidChat && typeof window.AndroidChat.seal === "function"
+       && typeof window.AndroidChat.unseal === "function") return window.AndroidChat;
+  }catch(e){}
+  return null;
+}
+function secretsReady(){ return !!secretBridge(); }
+
+function sealSecret(plain){
+  const v = String(plain == null ? "" : plain);
+  if(!v) return "";
+  if(v.indexOf(SECRET_PREFIX) === 0) return v;
+  const b = secretBridge();
+  if(!b) return v;
+  try{
+    const out = b.seal(v);
+    if(typeof out === "string" && out.indexOf(SECRET_PREFIX) === 0) return out;
+  }catch(e){ console.warn("[secret] seal", e); }
+  return v;                     // 加密失败时退回明文，至少不丢用户的 Key
+}
+
+function openSecret(stored){
+  const v = String(stored == null ? "" : stored);
+  if(v.indexOf(SECRET_PREFIX) !== 0) return v;
+  const b = secretBridge();
+  if(!b) return v;
+  try{
+    const out = b.unseal(v);
+    return typeof out === "string" ? out : "";
+  }catch(e){ console.warn("[secret] unseal", e); return ""; }
+}
+
+/* ================= 内存告警（iOS 原生 didReceiveMemoryWarning 回调） ================= */
+/* 系统发内存警告时先把思考区的 DOM 窗口压小、放掉放大图的副本，
+   尽量在 WebContent 被系统回收之前自己瘦身。 */
+window.__thinkDomCap = 24000;
+window.__lowMemory = function(){
+  window.__thinkDomCap = 8000;
+  try{
+    const z = document.getElementById("zoomImg");
+    if(z) z.removeAttribute("src");
+  }catch(e){}
+};
 
 /* 横屏双栏判定 */
 const wideQuery = window.matchMedia("(min-width:700px) and (orientation:landscape)");
@@ -1438,6 +1584,8 @@ function loadProviders(){
     const raw = localStorage.getItem(LS_PROV);
     const arr = raw ? JSON.parse(raw) : null;
     if(Array.isArray(arr)) S.providers = arr.filter(function(p){ return p && p.id; });
+    // 落盘的是密文（enc1:…），内存里用明文；老数据是明文则原样保留
+    S.providers.forEach(function(p){ p.api_key = openSecret(p.api_key || ""); });
   }catch(e){ S.providers = []; }
 
   // 从 1.0.x 的单配置自动迁移
@@ -1463,7 +1611,15 @@ function loadProviders(){
 }
 
 function saveProviders(){
-  try{ localStorage.setItem(LS_PROV, JSON.stringify(S.providers)); }catch(e){}
+  try{
+    // 写盘前把 API Key 换成密文，localStorage 里不再出现明文 sk-…
+    const out = S.providers.map(function(p){
+      const c = Object.assign({}, p);
+      c.api_key = sealSecret(p.api_key || "");
+      return c;
+    });
+    localStorage.setItem(LS_PROV, JSON.stringify(out));
+  }catch(e){}
   try{
     if(S.activeId) localStorage.setItem(LS_ACTIVE, S.activeId);
     else localStorage.removeItem(LS_ACTIVE);
@@ -1488,7 +1644,7 @@ function loadLock(){
     if(o && typeof o === "object"){
       S.lock = {
         enabled: !!o.enabled,
-        secret: o.secret || "",
+        secret: openSecret(o.secret || ""),
         interval: typeof o.interval === "number" ? o.interval : 0,
       };
     }
@@ -1497,7 +1653,11 @@ function loadLock(){
 }
 
 function saveLock(){
-  try{ localStorage.setItem(LS_LOCK, JSON.stringify(S.lock)); }catch(e){}
+  try{
+    // TOTP 密钥同样加密后存，避免被备份/调试工具直接读走
+    const o = { enabled: !!S.lock.enabled, secret: sealSecret(S.lock.secret || ""), interval: Number(S.lock.interval) || 0 };
+    localStorage.setItem(LS_LOCK, JSON.stringify(o));
+  }catch(e){}
   try{ localStorage.setItem(LS_UNLOCK, String(S.unlockAt || 0)); }catch(e){}
 }
 
@@ -1513,7 +1673,7 @@ function needLock(){
 // 记录「这家接口不认哪个字段」（tools / stream_options / 推理开关），
 // 下次同一个接口就直接按记下的组合发，省掉那次必然 400 的重试。
 const LS_CAPS = "comate.caps.v1";
-const CAP_LABEL = { tools: "工具调用", usage: "token 用量", thinking: "推理开关" };
+const CAP_LABEL = { tools: "工具调用", usage: "token 用量", thinking: "推理开关", vision: "图片识别" };
 
 function capsKey(baseUrl, model){
   const h = hostOf(String(baseUrl || "").trim()).toLowerCase();
@@ -1537,7 +1697,8 @@ function capsFor(baseUrl, model){
   const all = loadCaps();
   const c = all[capsKey(baseUrl, model)];
   if(!c) return null;
-  return { tools: c.tools !== false, usage: c.usage !== false, thinking: c.thinking !== false };
+  return { tools: c.tools !== false, usage: c.usage !== false,
+           thinking: c.thinking !== false, vision: c.vision !== false };
 }
 
 /* 原生回报本次的最终字段状态：记下来，下次直接用 */
@@ -1547,8 +1708,12 @@ function rememberCaps(json){
     if(!d || !d.key) return;
     const all = loadCaps();
     const prev = all[d.key] || null;
-    const next = { tools: d.tools !== false, usage: d.usage !== false, thinking: d.thinking !== false };
-    const changed = !prev || prev.tools !== next.tools || prev.usage !== next.usage || prev.thinking !== next.thinking;
+    // vision 只在前端学到时传上来，原生不知道这个字段，不能把它覆盖回去
+    const vision = (typeof d.vision === "boolean") ? d.vision : (prev ? prev.vision !== false : true);
+    const next = { tools: d.tools !== false, usage: d.usage !== false,
+                   thinking: d.thinking !== false, vision: vision };
+    const changed = !prev || prev.tools !== next.tools || prev.usage !== next.usage
+                 || prev.thinking !== next.thinking || (prev.vision !== false) !== vision;
     all[d.key] = next;
     saveCaps(all);
     // 设置页开着时同步刷新一下摘要
@@ -1561,7 +1726,89 @@ function capsOffText(c){
   if(c.tools === false) off.push(CAP_LABEL.tools);
   if(c.usage === false) off.push(CAP_LABEL.usage);
   if(c.thinking === false) off.push(CAP_LABEL.thinking);
+  if(c.vision === false) off.push(CAP_LABEL.vision);
   return off.join("、");
+}
+
+/* ================= 图片识别：模型是否支持 vision ================= */
+// 只拦「能确定不支持」的：名字里带 -vl / vision / gpt-4o 这类就当能看图；
+// 名字明显是纯文本模型（deepseek-chat、glm-4-flash、qwen-plus…）才提示；
+// 拿不准的一律放行，真正撞到 400 时再由报错文本学会「这家不认图」。
+const VISION_YES = ["-vl", "vl-", "vision", "visual", "gpt-4o", "gpt-4.1", "gpt-4.5", "gpt-5",
+  "chatgpt-4o", "claude", "gemini", "llava", "pixtral", "internvl", "minicpm", "moondream",
+  "cogvlm", "ovis", "molmo", "glm-4v", "glm-4.5v", "glm-4.6v", "step-1v", "yi-vl", "yi-vision",
+  "qwen2-vl", "qwen2.5-vl", "qwen3-vl", "kimi-vl", "doubao-vision", "grok-2-vision", "grok-4",
+  "phi-4-multimodal", "llama-3.2-vision", "llama-4", "nova-pro", "nova-lite", "qvq"];
+const VISION_NO = ["deepseek-chat", "deepseek-coder", "deepseek-reasoner", "deepseek-v3", "deepseek-r1",
+  "gpt-3.5", "text-davinci", "qwen-plus", "qwen-turbo", "qwen-max", "qwen-long",
+  "glm-4-flash", "glm-4-air", "glm-4-plus", "glm-zero", "llama-3.1", "llama-2", "mixtral",
+  "codestral", "yi-lightning", "ernie-3", "ernie-4", "baichuan", "spark", "hunyuan-lite",
+  "doubao-lite", "kimi-k2", "moonshot-v1", "abab", "command-r", "chatglm"];
+
+/* 返回 "yes" / "no" / "unknown" */
+function visionOf(model){
+  const m = String(model || "").trim().toLowerCase();
+  if(!m) return "unknown";
+  if(VISION_YES.some(function(k){ return m.indexOf(k) >= 0; })) return "yes";
+  if(VISION_NO.some(function(k){ return m.indexOf(k) >= 0; })) return "no";
+  return "unknown";
+}
+
+/* 用户确认过的模型：同一个模型不再反复弹窗 */
+const LS_VISION_OK = "comate.vision.ok.v1";
+function visionAckList(){
+  try{
+    const a = JSON.parse(localStorage.getItem(LS_VISION_OK) || "[]");
+    return Array.isArray(a) ? a : [];
+  }catch(e){ return []; }
+}
+function visionAck(key){
+  const a = visionAckList();
+  if(a.indexOf(key) >= 0) return;
+  a.push(key);
+  try{ localStorage.setItem(LS_VISION_OK, JSON.stringify(a.slice(-40))); }catch(e){}
+}
+
+/* 从接口报错里认出「这家模型不能看图」 */
+function learnVisionFromError(msg){
+  const t = String(msg || "").toLowerCase();
+  if(!t) return false;
+  const mentions = /image_url|image|vision|multimodal|图片|图像/.test(t);
+  const bad = /not support|unsupported|invalid|unknown|unrecognized|unexpected|only text|text-only|不支持|400/.test(t);
+  return mentions && bad;
+}
+function rememberVision(ok){
+  const cfg = getCfg();
+  if(!cfg.base_url || !cfg.model) return;
+  const all = loadCaps();
+  const key = capsKey(cfg.base_url, cfg.model);
+  const prev = all[key] || { tools: true, usage: true, thinking: true, vision: true };
+  if(prev.vision === !!ok) return;
+  prev.vision = !!ok;
+  all[key] = prev;
+  saveCaps(all);
+  if($("capsSummary")) refreshCapsInfo();
+}
+
+/* 发送前的拦截：记忆说不行 / 名字像纯文本，都先问一句 */
+async function visionGuard(cfg, imgCount){
+  const caps = capsFor(cfg.base_url, cfg.model);
+  const learned = !!(caps && caps.vision === false);
+  const guess = visionOf(cfg.model);
+  if(!learned && guess !== "no") return true;
+  const key = capsKey(cfg.base_url, cfg.model);
+  if(visionAckList().indexOf(key) >= 0) return true;
+  const title = (cfg.model || "当前模型");
+  const ok = await confirmDialog({
+    title: "图片识别可能不可用",
+    message: learned
+      ? ("接口记录显示「" + title + "」不接受图片输入（上次带图返回过错误）。仍要发送这 " + imgCount + " 张图片吗？")
+      : ("「" + title + "」从名字看是纯文本模型，多半读不了图片。仍要发送这 " + imgCount + " 张图片吗？"),
+    confirmText: "仍然发送",
+    cancelText: "取消",
+  });
+  if(ok) visionAck(key);
+  return ok;
 }
 
 const LS_FAIL   = "comate.fail.v1";
@@ -1769,6 +2016,10 @@ function closeModal(v){
 $("modalOk").addEventListener("click", function(){ closeModal(true); });
 $("modalCancel").addEventListener("click", function(){ closeModal(false); });
 $("modal").addEventListener("click", function(e){ if(e.target.id === "modal") closeModal(false); });
+// 表单填写（工具 form_fill 弹出的那张）
+$("formSubmit").addEventListener("click", function(){ submitForm(); });
+$("formCancel").addEventListener("click", function(){ cancelForm(); });
+$("formModal").addEventListener("click", function(e){ if(e.target.id === "formModal") cancelForm(); });
 
 /* ================= 轻量 Markdown ================= */
 /* ---- 数学公式：KaTeX 离线渲染 ---- */
@@ -1974,6 +2225,30 @@ function loadSessions(){
   if(!Array.isArray(S.sessions)) S.sessions = [];
   S.currentId = localStorage.getItem(LS_CUR) || null;
   if(!S.sessions.find(x=>x.id===S.currentId)) S.currentId = S.sessions[0] ? S.sessions[0].id : null;
+  repairInterrupted();
+}
+
+/* 上次运行中被系统回收（iPad 上长思考时 WKWebView 进程可能被系统收掉、App 被挤掉）
+   会留下一条「streaming 但没内容」的空回答。这里补一句说明，
+   避免用户看到「发出去就没了下文」，也提醒可以重新生成。 */
+function repairInterrupted(){
+  let dirty = false;
+  S.sessions.forEach(function(s){
+    (s.messages || []).forEach(function(m){
+      if(!m || !m.streaming) return;
+      m.streaming = false;
+      dirty = true;
+      if(!m.content && !m.reasoning){
+        m.content = "⚠️ 这条回答被系统中断了（长时间思考时页面被系统回收，内容没来得及写进来）。可以点下面的「重新生成」再来一次。";
+      }else if(!m.content){
+        m.content = "⚠️ 这条回答被系统中断，只拿到了思考过程，正式回答没有写进来。";
+      }
+      if(!Array.isArray(m.trace)) m.trace = [];
+      m.trace.push({ k:"run", n:"生成被系统中断", bad:true,
+                     d:"App 在流式输出过程中被系统回收（iPad 上常见于长思考）；本条回答未完成" });
+    });
+  });
+  if(dirty){ try{ persist(); }catch(e){} }
 }
 const IMG_KEEP = 260000; // 单张图片超过该长度则只存缩略图，避免 localStorage 溢出
 
@@ -1988,6 +2263,7 @@ function serializeSessions(){
         if(m.usage) base.usage = m.usage;
         if(m.superseded) base.superseded = true;
         if(m.hidden) base.hidden = true;
+        if(m.streaming) base.streaming = true;   // 运行中被回收时，重开后据此判断「这条没写完」
         if(Array.isArray(m.tool_calls) && m.tool_calls.length) base.tool_calls = m.tool_calls;
         if(m.tool_call_id) base.tool_call_id = m.tool_call_id;
         if(m.name) base.name = m.name;
@@ -2220,7 +2496,13 @@ function traceHTML(m){
   let out = '<div class="trace" data-trace="1">';
   items.forEach(function(it, i){
     if(it.k === "think"){
-      const body = String(it.v || "");
+      const raw = String(it.v || "");
+      // 思考过程只保留尾部一个窗口：全文留在数据里，但 DOM 长度有上限，
+      // 重绘时不会把几万字一次性塞进 pre（iPad 上这一步最容易把 WebContent 撑爆）。
+      const cap = window.__thinkDomCap || 24000;
+      const body = raw.length > cap
+        ? "…（前面 " + (raw.length - cap) + " 字已省略，完整内容仍在记录里）\n" + raw.slice(-cap)
+        : raw;
       const open = !!it.open;
       const busy = !!m.streaming;
       const title = busy ? (body ? "思考中…" : "正在深度思考") : "已深度思考";
@@ -2375,7 +2657,6 @@ function msgHTML(m, isLast){
     <div class="bubble">${inner}${footer}</div>
   </div>`;
 }
-
 
 /* ================= 签名有效期（iOS 原生注入 window.__iosSigning） ================= */
 function signingHTML(){
@@ -2948,6 +3229,68 @@ const TOOL_DEFS = [
         required: ["ops"]
       }
     }
+  },
+  {
+    type: "function",
+    function: {
+      name: "web_fetch",
+      description: "抓取网页或接口地址的正文文本（自动去掉 HTML 标签），适合读新闻、文档、API 返回。地址必须是 http 或 https",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "要抓取的网址，例如 https://example.com/news" },
+          offset: { type: "integer", description: "从第几个字符开始，默认 0，用于分段读长文" },
+          limit: { type: "integer", description: "最多返回多少个字符，默认 4000，上限 12000" }
+        },
+        required: ["url"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "write_file",
+      description: "把一段文本真正写成文件，存到手机的「下载/Index」目录。适合 .md .txt .csv .json .html 这类文本文件",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "文件名，带扩展名，例如 会议记录.md" },
+          content: { type: "string", description: "文件内容（纯文本）" }
+        },
+        required: ["name", "content"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "form_fill",
+      description: "弹出一张表单让用户填写，用户提交后把填写结果交回给你。适合收集信息、登记、选项确认这类需要用户输入的场合",
+      parameters: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "表单标题，例如 报名信息" },
+          description: { type: "string", description: "表单说明，一句话讲清要填什么" },
+          fields: {
+            type: "array",
+            description: "表单字段列表",
+            items: {
+              type: "object",
+              properties: {
+                label: { type: "string", description: "字段名，例如 姓名" },
+                type: { type: "string", description: "text 单行 / textarea 多行 / number 数字 / date 日期 / select 下拉" },
+                placeholder: { type: "string", description: "输入框里的提示文字" },
+                value: { type: "string", description: "默认值" },
+                options: { type: "array", items: { type: "string" }, description: "type=select 时的可选项" },
+                required: { type: "boolean", description: "是否必填" }
+              },
+              required: ["label"]
+            }
+          }
+        },
+        required: ["fields"]
+      }
+    }
   }
 ];
 
@@ -3209,6 +3552,125 @@ function toolAttachments(session){
 }
 
 /* 执行一次工具调用，返回 { ok, brief, text, image } */
+/* ---------------- 网页抓取：原生 HTTP → 去标签 → 分段读 ---------------- */
+const fetchWaiters = window.__fetchWaiters || (window.__fetchWaiters = {});
+window.__nativeText = function(id, ok, text, err){
+  const fn = fetchWaiters[id];
+  if(!fn) return;
+  delete fetchWaiters[id];
+  fn(!!ok, String(text || ""), String(err || ""));
+};
+
+function nativeFetchText(url){
+  return new Promise(function(resolve, reject){
+    let b = null;
+    try{
+      if(window.AndroidChat && typeof window.AndroidChat.fetchText === "function") b = window.AndroidChat;
+    }catch(e){}
+    // iPad 端由 ChatClient.swift 的 fetchText 实现，回传走 window.__nativeText
+    const ios = b ? null : iosHandler();
+    if(!b && !ios){ reject(new Error("当前环境不支持网页抓取（需要 App 原生接口）")); return; }
+    const id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const timer = setTimeout(function(){ delete fetchWaiters[id]; reject(new Error("抓取超时")); }, 60000);
+    fetchWaiters[id] = function(ok, text, err){
+      clearTimeout(timer);
+      if(ok) resolve(text); else reject(new Error(err || "抓取失败"));
+    };
+    try{
+      if(b) b.fetchText(id, String(url));
+      else ios.postMessage({ cmd: "fetchText", args: [id, String(url)] });
+    }
+    catch(e){ clearTimeout(timer); delete fetchWaiters[id]; reject(e); }
+  });
+}
+
+/* HTML → 纯文本（保留段落换行，去掉脚本样式） */
+function htmlToText(html){
+  let s = String(html || "");
+  s = s.replace(/<!--[\s\S]*?-->/g, " ");
+  s = s.replace(/<(script|style|noscript|svg|template|iframe)[\s\S]*?<\/\1>/gi, " ");
+  const tm = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(s);
+  const title = tm ? tm[1].replace(/\s+/g, " ").trim() : "";
+  s = s.replace(/<br\s*\/?>/gi, "\n");
+  s = s.replace(/<\/(p|div|li|tr|h[1-6]|section|article|header|footer|blockquote|pre|td|th|dd|dt)>/gi, "\n");
+  s = s.replace(/<li[^>]*>/gi, "· ");
+  s = s.replace(/<[^>]+>/g, " ");
+  s = s.replace(/&#(\d+);/g, function(_, n){ try{ return String.fromCodePoint(parseInt(n, 10)); }catch(e){ return ""; } });
+  s = s.replace(/&#x([0-9a-f]+);/gi, function(_, n){ try{ return String.fromCodePoint(parseInt(n, 16)); }catch(e){ return ""; } });
+  s = s.replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+       .replace(/&quot;/gi, "\"").replace(/&apos;/gi, "'").replace(/&amp;/gi, "&");
+  s = s.replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n");
+  return { title: title, text: s.trim() };
+}
+
+/* ---------------- 表单填写：弹窗 → 用户提交 → 值交回模型 ---------------- */
+let formResolve = null;
+function askForm(spec){
+  const o = spec || {};
+  const fields = (Array.isArray(o.fields) ? o.fields : []).slice(0, 12);
+  if(!fields.length) return Promise.resolve({ ok: false, cancelled: true, values: {} });
+  $("formTitle").textContent = String(o.title || "填写表单");
+  $("formDesc").textContent = String(o.description || "");
+  $("formDesc").hidden = !o.description;
+  $("formError").textContent = "";
+  const box = $("formFields");
+  box.innerHTML = "";
+  fields.forEach(function(f, i){
+    const label = String((f && f.label) || ("字段 " + (i + 1)));
+    const type = String((f && f.type) || "text").toLowerCase();
+    const wrap = document.createElement("label");
+    wrap.className = "form-field";
+    const cap = document.createElement("span");
+    cap.className = "form-label";
+    cap.textContent = label + (f && f.required ? " *" : "");
+    wrap.appendChild(cap);
+    let el;
+    if(type === "textarea"){ el = document.createElement("textarea"); el.rows = 3; }
+    else if(type === "select"){
+      el = document.createElement("select");
+      (Array.isArray(f.options) ? f.options : []).forEach(function(op){
+        const o2 = document.createElement("option");
+        o2.value = String(op); o2.textContent = String(op);
+        el.appendChild(o2);
+      });
+    }else{
+      el = document.createElement("input");
+      el.type = (type === "number" || type === "date") ? type : "text";
+    }
+    if(f && f.placeholder) el.placeholder = String(f.placeholder);
+    if(f && f.value != null && f.value !== "") el.value = String(f.value);
+    el.setAttribute("data-label", label);
+    el.setAttribute("data-required", (f && f.required) ? "1" : "");
+    wrap.appendChild(el);
+    box.appendChild(wrap);
+  });
+  $("formModal").classList.add("show");
+  return new Promise(function(resolve){ formResolve = resolve; });
+}
+
+function submitForm(){
+  const rs = formResolve;
+  if(!rs) return;
+  const values = {};
+  let missing = "";
+  $("formFields").querySelectorAll("[data-label]").forEach(function(el){
+    const label = el.getAttribute("data-label");
+    const v = String(el.value == null ? "" : el.value).trim();
+    if(!v && el.getAttribute("data-required") === "1" && !missing) missing = label;
+    values[label] = v;
+  });
+  if(missing){ $("formError").textContent = "请先填写：" + missing; return; }
+  formResolve = null;
+  $("formModal").classList.remove("show");
+  rs({ ok: true, cancelled: false, values: values });
+}
+function cancelForm(){
+  const rs = formResolve;
+  formResolve = null;
+  $("formModal").classList.remove("show");
+  if(rs) rs({ ok: false, cancelled: true, values: {} });
+}
+
 async function runTool(call, session){
   const name = String((call && call.name) || "");
   let a = {};
@@ -3334,6 +3796,61 @@ async function runTool(call, session){
     }
   }
 
+  if(name === "web_fetch"){
+    const url = String(a.url || "").trim();
+    if(!/^https?:\/\/.+/i.test(url)) return { ok: false, brief: "地址无效", text: "请提供 http 或 https 开头的网址。" };
+    try{
+      const raw = await nativeFetchText(url);
+      const parsed = htmlToText(raw.length > 800000 ? raw.slice(0, 800000) : raw);
+      const full = (parsed.title ? "《" + parsed.title + "》\n\n" : "") + parsed.text;
+      if(!full.trim()) return { ok: false, brief: "页面没有正文", text: "这个地址返回的内容是空的（可能是图片、脚本或需要登录的页面）。" };
+      const off = Math.max(0, parseInt(a.offset, 10) || 0);
+      const lim = Math.min(12000, Math.max(500, parseInt(a.limit, 10) || 4000));
+      const part = full.slice(off, off + lim);
+      const more = off + part.length < full.length;
+      return { ok: true,
+               brief: (parsed.title ? parsed.title.slice(0, 24) : url) + "（" + (off + 1) + "–" + (off + part.length) + "，共 " + full.length + " 字）",
+               text: part + (more ? "\n\n…（还剩 " + (full.length - off - part.length) + " 字，可用 offset=" + (off + part.length) + " 继续读）" : "") };
+    }catch(e){
+      return { ok: false, brief: "抓取失败", text: "网页抓取失败：" + ((e && e.message) || e) };
+    }
+  }
+
+  if(name === "write_file"){
+    const fname = String(a.name || "").trim();
+    const content = String(a.content == null ? "" : a.content);
+    if(!fname) return { ok: false, brief: "缺少文件名", text: "请提供 name 参数，例如 会议记录.md。" };
+    if(!content) return { ok: false, brief: "内容为空", text: "请提供 content 参数。" };
+    const t = window.IDX && window.IDX.tools;
+    if(!t || typeof t.saveFile !== "function"){
+      return { ok: false, brief: "写文件不可用", text: "当前环境没有写文件的接口（需要 App 原生的保存能力）。" };
+    }
+    const mime = /\.csv$/i.test(fname) ? "text/csv"
+               : /\.json$/i.test(fname) ? "application/json"
+               : /\.html?$/i.test(fname) ? "text/html"
+               : /\.md$/i.test(fname) ? "text/markdown" : "text/plain";
+    let r;
+    try{ r = t.saveFile(fname, mime + "; charset=utf-8", utf8Base64(content)); }
+    catch(e){ r = { ok: false, error: (e && e.message) || "保存失败" }; }
+    if(!r || r.ok === false){
+      return { ok: false, brief: "写入失败", text: "写文件失败：" + ((r && r.error) || "未知错误") + "（Android 9 以下需要存储权限）" };
+    }
+    return { ok: true, brief: "已写入 " + (r.path || fname),
+             text: "已把 " + content.length + " 个字符写入 " + (r.path || fname) + "，可以在「文件管理 / 下载 / Index」里找到。" };
+  }
+
+  if(name === "form_fill"){
+    const fields = Array.isArray(a.fields) ? a.fields : [];
+    if(!fields.length) return { ok: false, brief: "没有字段", text: "请提供 fields 数组，每项至少带 label。" };
+    const res = await askForm({ title: a.title, description: a.description, fields: fields });
+    if(!res.ok){
+      return { ok: false, brief: "用户取消了填写",
+               text: "用户关掉了表单，没有提交内容。可以换个问法，或直接在对话里问用户。" };
+    }
+    return { ok: true, brief: "已填写 " + Object.keys(res.values).length + " 项",
+             text: "用户提交了以下内容：\n" + JSON.stringify(res.values, null, 2) };
+  }
+
   return { ok: false, brief: "未知工具",
            text: "没有叫 " + name + " 的工具。可用工具：" + TOOL_DEFS.map(function(t){ return t.function.name; }).join("、") };
 }
@@ -3351,6 +3868,10 @@ async function send(){
     openSheet();
     return;
   }
+
+  // 带图发送前先确认模型能读图：不支持时接口会直接报错，没必要白等一轮
+  const imgCount = pending.filter(function(a){ return a && a.kind === "image"; }).length;
+  if(imgCount && !(await visionGuard(_cfg, imgCount))) return;
 
   const atts = pending.slice();
   pending = [];
@@ -3445,6 +3966,9 @@ const TOOL_RULES = "\n\n【工具使用约定】你可以调用本地工具把�
   + "· 用户要求修改、打码、遮挡、裁剪对话里的图片时：先调用 image_grid 得到带百分比网格的参考图，按网格读出目标区域，"
   + "再调用 edit_image 真正处理。坐标一律是相对整图的百分比（0-100），不是像素。多个区域就在一个 ops 数组里一次给全。\n"
   + "· 计算、当前时间、列附件、读附件内容、生成二维码，也直接调工具，不要口头估算。\n"
+  + "· 用户给了网址、要你看网页内容时用 web_fetch；长文用 offset 分段读，不要一次性要求很大 limit。\n"
+  + "· 用户要你把结果存成文件（笔记、表格、清单、代码、网页）时用 write_file 真正落盘，不要只把内容贴在回复里。\n"
+  + "· 需要用户提供信息（姓名、编号、选项、日期）时用 form_fill 弹表单，一次把字段列全，不要让用户逐句回答。\n"
   + "· 工具执行结果会直接显示在回答上方，回答里简要说明做了什么即可，不用重复贴参数。";
 
 /* 构造一次请求的消息体（含隐藏的工具上下文） */
@@ -3572,10 +4096,36 @@ async function runOneRound(session, bot, payload){
     }
   }
 
-  function updateThink(){
+  /* 思考过程只追加新增的那一小段，不每帧重写整段。
+     原来每帧都 `pre.textContent = 全文`，长思考时（几千到几万字）每 16ms 就重新布局
+     一整块 pre，主线程和 WebContent 内存都被拖爆：iPad 上表现为“思考途中直接退出”，
+     重新打开后那条回答只有空壳（内容没来得及落盘）。
+     现在：只 appendData 新增字符，DOM 里最多留最后 THINK_DOM_MAX 字，全文仍在数据里。 */
+  let thinkDomText = "";
+  let lastThinkPaint = 0;
+  function updateThink(force){
     if(!thinkPre || lastReasonShown === shownReason) return;
+    const now = performance.now();
+    // 思考内容的变化不需要 60fps，80ms 一帧足够跟手，能把重排次数降到 1/5
+    if(!force && now - lastThinkPaint < 80) return;
+    lastThinkPaint = now;
     lastReasonShown = shownReason;
-    thinkPre.textContent = bot.reasoning.slice(0, shownReason);
+    const full = bot.reasoning.slice(0, shownReason);
+    const cap = window.__thinkDomCap || 24000;   // 系统发出内存警告时会被压到 8000
+    const text = full.length > cap
+      ? "…（前面 " + (full.length - cap) + " 字已省略，完整内容仍在记录里）\n" + full.slice(-cap)
+      : full;
+    if(text.length > thinkDomText.length && text.indexOf(thinkDomText) === 0){
+      // 共同前缀：只追加新尾巴
+      const prevLen = thinkDomText.length;
+      thinkDomText = text;
+      const node = thinkPre.firstChild;
+      if(node && node.nodeType === 3) node.appendData(text.slice(prevLen));
+      else thinkPre.textContent = text;
+    }else{
+      thinkDomText = text;
+      thinkPre.textContent = text;
+    }
     if(thinkItem){
       thinkItem.classList.remove("busy");
       const t = thinkItem.querySelector(".t-t");
@@ -3666,7 +4216,10 @@ async function runOneRound(session, bot, payload){
     return new Promise(function(resolve){
       (function wait(){
         if(!mdEl || !mdEl.isConnected) return resolve();
-        if(shown >= bot.content.length && shownReason >= bot.reasoning.length) return resolve();
+        if(shown >= bot.content.length && shownReason >= bot.reasoning.length){
+          updateThink(true);          // 收尾：把最后一段思考强制写进 DOM，别被节流吞掉
+          return resolve();
+        }
         paint();
         setTimeout(wait, 30);
       })();
@@ -3757,6 +4310,12 @@ async function requestChat(session, bot){
         });
       }
       persist();
+    }
+    // 这家接口读不了图：记进能力记忆，下次带图直接提示，不用再白花一次请求
+    if(failed && learnVisionFromError(failed)){
+      rememberVision(false);
+      pushTrace(bot, { k: "run", n: "图片识别不支持", d: "已记下这家模型不能读图，下次带图前会提示" });
+      refreshTrace(bot);
     }
   }catch(e){
     if(!bot.content) bot.content = "⚠️ " + ((e && e.message) || "出错了");
@@ -4198,6 +4757,7 @@ function openSheet(){
   $("sheetTitle").textContent = "设置";
   renderProvList();
   renderLockSettings();
+  renderSecretTip();
   refreshCacheInfo();
   $("sheet").classList.add("show");
 }
@@ -4564,6 +5124,15 @@ $("secGateCode").addEventListener("keydown", function(e){
   if(e.key === "Enter"){ e.preventDefault(); trySecGate(); }
 });
 
+/* 密钥加密状态：Android 端走 Keystore，其他环境提示未加密 */
+function renderSecretTip(){
+  const el = $("secretTip");
+  if(!el) return;
+  el.textContent = secretsReady()
+    ? "✓ API Key 与动态码密钥已用 Android Keystore（AES-256-GCM）加密后保存，本地文件里不再有明文。卸载 App 或清除数据后无法解密，需要重新填写。"
+    : "当前环境没有系统密钥库，API Key 与动态码密钥仍以明文存在本地。装到 Android 手机上会自动加密。";
+}
+
 function renderToolsSwitch(){
   const box = $("toolsEnabled");
   if(box) box.checked = toolsOn();
@@ -4580,6 +5149,235 @@ $("thinkEnabled").addEventListener("change", function(e){
   try{ localStorage.setItem("comate.think.v1", e.target.checked ? "1" : "0"); }catch(err){}
   toast(e.target.checked ? "已开启推理（按模型自动选字段）" : "已关闭推理开关");
 });
+
+/* ================= 其他符号 ================= */
+const SYM_CATS = [
+  { name: "希腊字母", list: "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω".split(" ") },
+  { name: "数学符号", list: "± × ÷ ≠ ≈ ≤ ≥ ≡ ≢ ∞ ∝ ∴ ∵ ∑ ∏ ∫ ∮ √ ∛ ∜ ∂ ∇ ∠ ⊥ ∥ ∪ ∩ ∈ ∉ ⊂ ⊃ ⊆ ⊇ ∅ ∀ ∃ ∄ ¬ ∧ ∨ ⊕ ⊗ ⊙ ⌈ ⌉ ⌊ ⌋ ∣ ∤".split(" ") },
+  { name: "运算关系", list: "＋ － ＊ ／ ＝ ＜ ＞ ≤ ≥ ≪ ≫ ≐ ≟ ∼ ≅ ≌ ≦ ≧ ⩽ ⩾ ± ∓ ‰ ‱ ％ ＃ ＆ ⁰ ¹ ² ³ ⁴ ⁿ ₀ ₁ ₂ ₃ ₄ ₙ".split(" ") },
+  { name: "箭头", list: "← → ↑ ↓ ↔ ↕ ⇐ ⇒ ⇑ ⇓ ⇔ ⇕ ↖ ↗ ↘ ↙ ⟵ ⟶ ⟷ ⟸ ⟹ ⟺ ↩ ↪ ⤴ ⤵ ⇒ ⇛ ⇚ ⬅ ➡ ⬆ ⬇".split(" ") },
+  { name: "标点符号", list: "、 。 ， ！ ？ ： ； “ ” ‘ ’ （ ） 【 】 《 》 「 」 『 』 〈 〉 … — ～ · ‥ ※ † ‡ § ¶ ′ ″ ¥ € £ ¢ © ® ™ ° ℃ ℉".split(" ") },
+  { name: "序号", list: "① ② ③ ④ ⑤ ⑥ ⑦ ⑧ ⑨ ⑩ ⑪ ⑫ ⑬ ⑭ ⑮ ⑯ ⑰ ⑱ ⑲ ⑳ ⑴ ⑵ ⑶ ⑷ ⑸ ⑹ ⑺ ⑻ ⑼ ⑽ ❶ ❷ ❸ ❹ ❺ ⒈ ⒉ ⒊ ⒋ Ⅰ Ⅱ Ⅲ Ⅳ Ⅴ Ⅵ Ⅶ Ⅷ Ⅸ Ⅹ Ⅺ Ⅻ".split(" ") },
+  { name: "单位", list: "㎜ ㎝ ㎞ ㎎ ㎏ ㎖ ㎗ ㎡ ㎥ ㏄ ㏑ ㏒ Ω μ Å ℃ ℉ ℓ ㎐ ㎑ ㎒ ㎓ ㎳ ㎲ ㎱ ㎰ ㎚ ㎛ ㎛ ㎟ ㎠".split(" ") },
+  { name: "特殊符号", list: "★ ☆ ✦ ✧ ✪ ✿ ❀ ♥ ♡ ♪ ♫ ♬ ☀ ☁ ☂ ☃ ☎ ☏ ☑ ☒ ☺ ☹ ♂ ♀ ♠ ♣ ♦ ♤ ♧ ✓ ✔ ✗ ✘ ⁂ ※ ⌘ ⌥ ⇧ ⌫ ⏎ ✂ ✎ ✐".split(" ") },
+];
+
+function insertSymbol(txt){
+  const el = $("input");
+  if(!el) return;
+  const start = (el.selectionStart == null) ? el.value.length : el.selectionStart;
+  const end   = (el.selectionEnd == null) ? el.value.length : el.selectionEnd;
+  el.value = el.value.slice(0, start) + txt + el.value.slice(end);
+  const pos = start + txt.length;
+  try{ el.setSelectionRange(pos, pos); }catch(err){}
+  try{ el.focus({ preventScroll: true }); }catch(err){ el.focus(); }
+  autoGrow();
+  setDraft(S.currentId, el.value);
+  symPushRecent(txt);
+}
+
+/* ---- 最近使用 / 常用：都存本地，面板每次打开还原到上次的分类 ---- */
+const LS_SYM_CAT    = "comate.sym.cat.v1";
+const LS_SYM_FAV    = "comate.sym.fav.v1";
+const LS_SYM_RECENT = "comate.sym.recent.v1";
+const SYM_RECENT_MAX = 24;
+const SYM_FAV_MAX    = 60;
+
+let symCatKey = "c0";     // recent / fav / c0..c7
+let symFav = [];
+let symRecent = [];
+
+function symLoad(){
+  try{
+    const k = localStorage.getItem(LS_SYM_CAT);
+    if(k) symCatKey = String(k);
+  }catch(e){}
+  try{
+    const f = JSON.parse(localStorage.getItem(LS_SYM_FAV) || "[]");
+    if(Array.isArray(f)) symFav = f.filter(function(x){ return typeof x === "string" && x; });
+  }catch(e){ symFav = []; }
+  try{
+    const r = JSON.parse(localStorage.getItem(LS_SYM_RECENT) || "[]");
+    if(Array.isArray(r)) symRecent = r.filter(function(x){ return typeof x === "string" && x; });
+  }catch(e){ symRecent = []; }
+}
+function symSaveCat(){ try{ localStorage.setItem(LS_SYM_CAT, symCatKey); }catch(e){} }
+function symSaveFav(){ try{ localStorage.setItem(LS_SYM_FAV, JSON.stringify(symFav)); }catch(e){} }
+function symSaveRecent(){ try{ localStorage.setItem(LS_SYM_RECENT, JSON.stringify(symRecent)); }catch(e){} }
+
+function symPushRecent(s){
+  if(!s || s === " ") return;
+  const i = symRecent.indexOf(s);
+  if(i >= 0) symRecent.splice(i, 1);
+  symRecent.unshift(s);
+  if(symRecent.length > SYM_RECENT_MAX) symRecent.length = SYM_RECENT_MAX;
+  symSaveRecent();
+  if(symCatKey === "recent") renderSymGrid();
+}
+function symToggleFav(s){
+  const i = symFav.indexOf(s);
+  if(i >= 0){
+    symFav.splice(i, 1);
+    symSaveFav();
+    renderSymTabs();
+    renderSymGrid();
+    return false;
+  }
+  symFav.unshift(s);
+  if(symFav.length > SYM_FAV_MAX) symFav.length = SYM_FAV_MAX;
+  symSaveFav();
+  renderSymTabs();
+  renderSymGrid();
+  return true;
+}
+function symTabs(){
+  const out = [ { key: "recent", name: "最近" }, { key: "fav", name: "常用" } ];
+  SYM_CATS.forEach(function(c, i){ out.push({ key: "c" + i, name: c.name }); });
+  return out;
+}
+function symList(key){
+  if(key === "recent") return symRecent;
+  if(key === "fav") return symFav;
+  const i = parseInt(String(key || "").slice(1), 10);
+  return (SYM_CATS[i] && SYM_CATS[i].list) || [];
+}
+function renderSymTabs(){
+  const box = $("symTabs");
+  if(!box) return;
+  box.innerHTML = "";
+  symTabs().forEach(function(c){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sym-tab" + (c.key === symCatKey ? " on" : "");
+    b.setAttribute("data-tab", c.key);
+    b.textContent = c.name;
+    if(c.key === "fav" && symFav.length) b.textContent = "常用 " + symFav.length;
+    box.appendChild(b);
+  });
+  const on = box.querySelector(".sym-tab.on");
+  if(on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" });
+}
+function renderSymGrid(){
+  const box = $("symBody");
+  if(!box) return;
+  box.innerHTML = "";
+  const list = symList(symCatKey);
+  if(!list.length){
+    const tip = document.createElement("div");
+    tip.className = "sym-empty";
+    tip.textContent = symCatKey === "fav"
+      ? "还没有常用符号。长按任意符号即可加入常用。"
+      : (symCatKey === "recent"
+          ? "还没有使用记录。插入过的符号会自动出现在这里。"
+          : "这个分类暂时没有符号。");
+    box.appendChild(tip);
+    return;
+  }
+  const grid = document.createElement("div");
+  grid.className = "sym-grid";
+  list.forEach(function(s){
+    if(!s) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sym-item" + (symFav.indexOf(s) >= 0 ? " fav" : "");
+    b.textContent = s;
+    b.setAttribute("data-sym", s);
+    grid.appendChild(b);
+  });
+  box.appendChild(grid);
+  box.scrollTop = 0;
+}
+function selectSymTab(key){
+  if(!key || key === symCatKey) return;
+  symCatKey = key;
+  symSaveCat();
+  renderSymTabs();
+  renderSymGrid();
+}
+function openSymbolPanel(){
+  const layer = $("symLayer");
+  if(!layer) return;
+  // 记住上次的分类；记录失效（改过版本）就退回第一个
+  const tabs = symTabs();
+  if(!tabs.some(function(c){ return c.key === symCatKey; })) symCatKey = "c0";
+  renderSymTabs();
+  renderSymGrid();
+  layer.hidden = false;
+  // 强制回流，保证过渡动画生效
+  void $("symPanel").offsetHeight;
+  $("symPanel").classList.add("show");
+  $("symBtn").setAttribute("aria-expanded", "true");
+}
+function closeSymbolPanel(){
+  const layer = $("symLayer");
+  if(!layer || layer.hidden) return;
+  $("symPanel").classList.remove("show");
+  $("symBtn").setAttribute("aria-expanded", "false");
+  setTimeout(function(){
+    if(!$("symPanel").classList.contains("show")) layer.hidden = true;
+  }, 220);
+}
+function toggleSymbolPanel(){
+  if($("symPanel").classList.contains("show")) closeSymbolPanel();
+  else openSymbolPanel();
+}
+
+(function bindSymbolPanel(){
+  const layer = $("symLayer");
+  if(!layer) return;
+  // 点符号/标签时不夺走输入框焦点，键盘不收起
+  layer.addEventListener("pointerdown", function(e){
+    if(e.target.closest("button")) e.preventDefault();
+  });
+  layer.addEventListener("click", function(e){
+    const tab = e.target.closest("[data-tab]");
+    if(tab){ selectSymTab(tab.getAttribute("data-tab")); return; }
+    const item = e.target.closest("[data-sym]");
+    if(item){
+      if(lpFired){ lpFired = false; return; }   // 长按刚切过常用，不再插入
+      insertSymbol(item.getAttribute("data-sym"));
+      return;
+    }
+  });
+
+  /* 长按符号：加入 / 移出常用 */
+  let lpTimer = null;
+  let lpFired = false;
+  function lpCancel(){
+    if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
+  }
+  layer.addEventListener("pointerdown", function(e){
+    const item = e.target.closest("[data-sym]");
+    if(!item) return;
+    lpFired = false;
+    lpCancel();
+    const sym = item.getAttribute("data-sym");
+    lpTimer = setTimeout(function(){
+      lpTimer = null;
+      lpFired = true;
+      const added = symToggleFav(sym);
+      toast(added ? "已加入常用（" + sym + "）" : "已从常用移除（" + sym + "）");
+    }, 520);
+  });
+  ["pointerup", "pointercancel", "pointerleave", "pointermove"].forEach(function(ev){
+    layer.addEventListener(ev, function(){ lpCancel(); });
+  });
+
+  $("symClose").addEventListener("click", closeSymbolPanel);
+  $("symBtn").addEventListener("click", toggleSymbolPanel);
+  document.addEventListener("click", function(e){
+    if(layer.hidden) return;
+    // 用 composedPath 判断，标签重绘后 target 已脱离文档也不会误关
+    const path = (typeof e.composedPath === "function") ? e.composedPath() : [];
+    if(path.indexOf(layer) !== -1 || path.indexOf($("symBtn")) !== -1) return;
+    if(!document.documentElement.contains(e.target)) return;
+    closeSymbolPanel();
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape" && !layer.hidden) closeSymbolPanel();
+  });
+  symLoad();
+})();
 
 $("lockEnabled").addEventListener("change", function(e){
   const on = !!e.target.checked;
@@ -4806,6 +5604,7 @@ window.__onBack = function(){
     if(window.IDX && window.IDX.tools) window.IDX.tools.close();
     return true;
   }
+  if($("formModal").classList.contains("show")){ cancelForm(); return true; }
   if($("moreSheet").classList.contains("show")){ closeMore(); return true; }
   if($("exportSheet").classList.contains("show")){ closeExport(); return true; }
   if($("picker").classList.contains("show")){ closePicker(); return true; }

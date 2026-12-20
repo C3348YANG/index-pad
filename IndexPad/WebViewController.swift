@@ -21,6 +21,13 @@ final class WebViewController: UIViewController {
         loadApp()
     }
 
+    /// 系统内存吃紧：先让页面自己瘦身（压小思考区 DOM、放掉放大图），
+    /// 尽量赶在 WebContent 被系统回收之前把内存降下来。
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        webView?.evaluateJavaScript("window.__lowMemory && window.__lowMemory()", completionHandler: nil)
+    }
+
     override var prefersStatusBarHidden: Bool { false }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -66,6 +73,20 @@ final class WebViewController: UIViewController {
         ])
 
         ChatClient.shared.webView = webView
+    }
+
+    /// 网页进程被系统回收后的重载计数（60 秒内最多重载 3 次，避免死循环）
+    private var crashReloads: [Date] = []
+
+    fileprivate func reloadAfterCrash() {
+        let now = Date()
+        crashReloads = crashReloads.filter { now.timeIntervalSince($0) < 60 }
+        guard crashReloads.count < 3 else {
+            showFatal("页面被系统反复回收，请先关掉其他占用内存的 App，再重新打开 Index")
+            return
+        }
+        crashReloads.append(now)
+        loadApp()
     }
 
     private func loadApp() {
@@ -349,6 +370,8 @@ final class WebViewController: UIViewController {
             ChatClient.shared.cancel(reqId: str(0))
         case "test":
             ChatClient.shared.test(reqId: str(0), baseUrl: str(1), apiKey: str(2), model: str(3))
+        case "fetchText":
+            ChatClient.shared.fetchText(reqId: str(0), urlString: str(1))
         case "keepAlive":
             ChatClient.shared.setKeepAlive(bool(0))
         case "clearCache":
@@ -393,6 +416,13 @@ extension WebViewController: WKNavigationDelegate {
         webView.evaluateJavaScript(script, completionHandler: nil)
         // 首页展示签名剩余有效期
         injectSigningInfo()
+    }
+
+    /// WebContent 进程被系统回收（iPad 上长思考、内存吃紧时最常见）。
+    /// 不处理的话页面会变成一片空白，用户看到的就是「思考到一半直接退出、没有回答」。
+    /// 存储都在 localStorage 里，重载后页面会把写了一半的回答标成「被系统中断」。
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        reloadAfterCrash()
     }
 
     func webView(_ webView: WKWebView,

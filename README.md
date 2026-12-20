@@ -1,6 +1,6 @@
-# Index · iPad 版（1.3.8）
+# Index · iPad 版（1.4.0）
 
-基于 **Index 1.3.8**（Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.4.0**（versionCode 22，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多两处：相册选择面板与签名剩余天数） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -118,7 +118,7 @@ ipad/
 
 前端代码里 `AndroidChat` 的调用已统一收敛到 `nativeCall() / nativeRead() / nativeTotpCheck()` 三个函数，**同一份 `index.html` 同时兼容 Android 与 iOS**：Android 走 `window.AndroidChat` 同步接口，iOS 走 `WKScriptMessageHandler`（`cmd` + `args`）。
 
-Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）。
+Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCache` / `saveFile` / `openFile` / `shareFile` / `pickPhoto`（1.3.5 新增）/ `fetchText`（1.4.0 新增，供 `web_fetch` 工具抓网页）。
 
 1.3.5 新增相册能力：点输入框左侧 ＋ 弹出网页层「相册（图片）/ 文件（文本、文档等）」面板——相册走原生 `PHPickerViewController`（多选、不需要相册权限），选完先逐张弹裁剪框（拖框移动、拖四角/四边缩放、三分线，可「完成裁剪 / 跳过裁剪 / 取消」），裁完按「无损优先」策略编码（长边 ≤ 2560px，PNG 能装进 1.8 MB 就无损、装不下退 JPEG 95/93/90）后以 base64 回传 `window.__nativePhotos()` 进附件栏；文件仍走 `UIDocumentPickerViewController`。
 
@@ -128,7 +128,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-## 四、功能清单（与手机版 1.3.8 一致）
+## 四、功能清单（与手机版 1.4.0 一致）
 
 - 流式对话（定稿区 + 打字区，逐字出现不闪烁）
 - Markdown 渲染（标题 / 列表 / 引用 / 表格 / 代码块 + 一键复制）
@@ -145,7 +145,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 - 存储与缓存管理
 - 创作工作台：图像生成与编辑、docx/xlsx/pptx/pdf/md/txt/csv/html 生成与解析、图片旋转裁剪调色水印、离线 ZIP 打包
 - 思考过程：回答上方「正在深度思考 → 已深度思考」可折叠，逐条记忆展开状态
-- 工具调用：内置 7 个本地工具（时间、计算、列附件、读附件、二维码、图片网格、图片编辑），模型发起调用后本机真实执行并回填结果，最多 3 轮
+- 工具调用：内置 10 个本地工具（时间、计算、列附件、读附件、二维码、图片网格、图片编辑、网页抓取、写文件、表单填写），模型发起调用后本机真实执行并回填结果，最多 3 轮
 - 对话内改图：模型先出百分比网格定位，再按坐标打码/裁剪，结果图显示在回答里，点图保存
 - 密钥隐藏：查看密钥、改间隔、重生成、关验证都要先过动态码，上锁时 DOM 里不留二维码与密钥
 - 生成中切走不打断：会话列表标「生成中」，切回自动补齐内容
@@ -156,6 +156,11 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 - 接口能力记忆（1.3.8）：某家接口对 `tools` / `stream_options` / 推理开关报错后按「主机 + 模型」记在本地，下次直接按记下的组合发，省掉那次重试；设置页可查看摘要与一键清除
 - 修复创作工作台分段按钮不显示选中态（1.3.8）
 - 锁屏去掉星形图标与渐变方块（1.3.8）
+- 其他符号面板（1.4.0）：输入框上方「其他符号」按钮，分类含「最近 / 常用 / 8 个固定分类」，记住上次分类，长按符号 520ms 加入 / 移出常用
+- 密钥加密落盘（1.4.0）：Android 走 Keystore；**iPad 没有系统密钥库，按设计退回明文保存**，设置页「安全验证」底部会如实写明当前环境未加密
+- 带图前检测模型 vision 能力（1.4.0）：名字像纯文本模型或接口记忆说不收图时先弹确认，避免白等一轮
+- 网页抓取 / 写文件 / 表单填写（1.4.0）：分别对应原生 `fetchText`、`Documents/Index` 落盘 + 分享面板、网页表单弹窗
+- **修「思考中概率退出、没有答复」**（1.4.0 iPad 专属）：思考过程改为增量追加 + 80ms 节流 + DOM 只留尾部 2.4 万字；WebContent 被系统回收时原生化重载并把未完成的回答标注为「被系统中断」；内存告警时先自我瘦身
 
 **iPad 版新增：**
 
@@ -174,7 +179,7 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.3.8（Build 7） |
+| 版本 | 1.4.0（Build 22） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -183,9 +188,9 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 
 ---
 
-### 1.3.6 / 1.3.7 / 1.3.8 在 iPad 上的落地方式
+### 1.3.6 / 1.3.7 / 1.3.8 / 1.4.0 在 iPad 上的落地方式
 
-| 能力 | Android 1.3.8 | iPad 1.3.8 |
+| 能力 | Android 1.4.0 | iPad 1.4.0 |
 | --- | --- | --- |
 | 对话导出 Markdown | 保存到 `下载/Index` + `ACTION_SEND` 分享 | 保存到 `Documents/Index` 后弹系统分享面板，因此面板上两个按钮合并为一个「保存 / 分享（系统面板）」 |
 | 请求带推理开关 | `MainActivity.applyThinking` 按模型名选字段，400 时去掉重试 | `ChatClient.applyThinking` 同规则；tools → thinking → stream_options 逐个降级重试 |
@@ -194,8 +199,32 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | 相册选完裁剪 | 原生 `CropView` 逐张裁剪 | 原生 `CropViewController.swift` 里的 `CropView` 同逻辑：拖框移动、拖四角/四边缩放、三分线、48pt 最小尺寸；标题「裁剪 1 / 3」，按钮完成裁剪 / 跳过裁剪 / 取消（取消放弃整批） |
 | 截图 | `MediaProjection` 截全屏 | **无此入口**：iOS 无对应 API，用系统截屏后从相册选 |
 | 图片上传 | 原生 `ImagePrep` 三级策略 | `WebViewController.encodeEntry` 同策略：PNG 无损优先，装不下退 JPEG 95/93/90；裁剪后按同一策略编码 |
+| 密钥加密 | Keystore `AES-256-GCM`（`seal` / `unseal`） | 无对应 API，`sealSecret` 原样存明文，设置页如实提示；iPad 上不做假加密 |
+| 网页抓取 | `fetchText` → `HttpURLConnection`，限 512 KB | `ChatClient.fetchText` → `URLSession`（独立无 delegate 会话），限 512 KB，按 `Content-Type` 认 UTF-8 / GBK / GB18030 / Big5 |
+| 写文件 | MediaStore 写「下载/Index」 | 沙盒 `Documents/Index` + 系统分享面板（可存到「文件」App） |
+| 思考渲染 | 每帧重写整段（受 Android WebView 内存上限照顾，未见问题） | 增量追加 + 节流 + DOM 窗口 2.4 万字（iOS 上必须做，见下节） |
 
 ---
+
+### 1.4.0 修的那个 bug：思考到一半「直接退出、没有答复」
+
+**现象**：iPad 上发问后，回答区先出现「处理附件 / 正在深度思考」，过一会儿界面整个退走（或页面变空白），回来只有一条空回答，重发还是同样结果——概率性的，思考越长越容易撞上。
+
+**定位**：
+
+1. `index.html` 里的流式渲染每帧都执行 `thinkPre.textContent = bot.reasoning.slice(0, shownReason)`，即每 16ms 把整段思考重新赋给一个 `<pre>`。思考越长，单帧要复制的字符串和要重排的文本块越大，**耗时与内存随字数线性增长**；iPad 的 WebContent 内存配额比 Android WebView 紧，长思考时很快就到 jetsam 线。
+2. WKWebView 的网页进程被系统回收后，`WebViewController` 没有实现 `webViewWebContentProcessDidTerminate`，页面不会重建，用户看到的就是「App 自己退走了」。
+3. 会话落盘时没有写 `streaming` 标记，重新打开后那条回答既没有内容、也没有任何提示，等于「发出去就没下文」。
+
+**修法（三层）**：
+
+| 层 | 改动 |
+| --- | --- |
+| 降低压力 | `updateThink()` 改成只 `appendData` 新增字符（O(delta) 而不是 O(n)）；思考刷新节流到 80ms 一帧；DOM 里只保留尾部 24 000 字（`window.__thinkDomCap`），全文仍在数据里；面板重绘 `traceHTML` 走同一窗口 |
+| 自我瘦身 | `didReceiveMemoryWarning` → 页面 `window.__lowMemory()`：思考窗口压到 8 000 字、放掉放大图副本 |
+| 兜底恢复 | 原生实现 `webViewWebContentProcessDidTerminate`，60 秒内最多自动重载 3 次；`persist()` 写入 `streaming`，`loadSessions()` 里 `repairInterrupted()` 把被打断的回答补成「⚠️ 这条回答被系统中断了…可以重新生成」，并在运行记录里留一条「生成被系统中断」 |
+
+也就是说：即使系统还是把页面收掉了，用户也不会再看到「空白 + 没有答复」，而是看到明确的中断说明并可以一键重新生成；大多数情况下，压力降下来之后根本不会再被回收。
 
 ## 六、已知限制
 

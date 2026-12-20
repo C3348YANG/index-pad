@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 import UIKit
 import WebKit
 
@@ -16,7 +17,7 @@ final class ChatClient: NSObject {
     static let shared = ChatClient()
 
     private static let userAgent =
-        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.3.8"
+        "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) IndexPad/1.4.0"
 
     private var session: URLSession!
     private let lock = NSLock()
@@ -66,6 +67,16 @@ final class ChatClient: NSObject {
         cfg.httpShouldUsePipelining = false
         session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
     }
+
+    /// 不带 delegate 的会话：这类一次性请求只走 completionHandler，
+    /// 有 delegate 的 session 在实现了 didReceive data 之后，completion 里的 data 可能是空的。
+    private lazy var plainSession: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 30
+        cfg.timeoutIntervalForResource = 60
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: cfg)
+    }()
 
     // MARK: - 对外接口
 
@@ -159,7 +170,7 @@ final class ChatClient: NSObject {
                      forHTTPHeaderField: "Authorization")
         req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
 
-        let task = session.dataTask(with: req) { [weak self] data, response, error in
+        let task = plainSession.dataTask(with: req) { [weak self] data, response, error in
             guard let self = self else { return }
             if let error = error {
                 self.emitTest(reqId, ok: false, model: "", error: Self.describe(error))
@@ -177,6 +188,47 @@ final class ChatClient: NSObject {
             } else {
                 self.emitTest(reqId, ok: false, model: "", error: Self.errorMessage(text, code: code))
             }
+        }
+        task.resume()
+    }
+
+    /// 网页抓取（tool `web_fetch` 用）：只支持 http/https，限 512 KB，按 Content-Type 猜编码
+    func fetchText(reqId: String, urlString: String) {
+        guard let url = URL(string: urlString),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            emitText(reqId, ok: false, text: "", error: "地址无效，需要 http 或 https 开头的网址")
+            return
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.timeoutInterval = 30
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue("text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8",
+                     forHTTPHeaderField: "Accept")
+
+        let task = plainSession.dataTask(with: req) { [weak self] data, response, error in
+            guard let self = self else { return }
+            if let error = error {
+                self.emitText(reqId, ok: false, text: "", error: Self.describe(error))
+                return
+            }
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200..<300).contains(code) else {
+                let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                self.emitText(reqId, ok: false, text: "", error: Self.errorMessage(body, code: code))
+                return
+            }
+            let limited = Data((data ?? Data()).prefix(512 * 1024))
+            let charset = Self.charset(from: (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type"))
+            let text = String(data: limited, encoding: charset)
+                ?? String(data: limited, encoding: .utf8)
+                ?? ""
+            if text.isEmpty {
+                self.emitText(reqId, ok: false, text: "", error: "页面没有返回可读文本（可能是图片、脚本或需要登录）")
+                return
+            }
+            self.emitText(reqId, ok: true, text: text, error: "")
         }
         task.resume()
     }
@@ -535,6 +587,26 @@ final class ChatClient: NSObject {
         if let i = host.firstIndex(of: "/") { host = String(host[..<i]) }
         let m = model.trimmingCharacters(in: .whitespacesAndNewlines)
         return (host + "|" + m).lowercased()
+    }
+
+    private func emitText(_ reqId: String, ok: Bool, text: String, error: String) {
+        emit("window.__nativeText(\(jsString(reqId)),\(ok ? "true" : "false"),\(jsString(text)),\(jsString(error)))")
+    }
+
+    /// Content-Type 里的 charset → String.Encoding；认得 GBK/GB18030，其余按 UTF-8
+    private static func charset(from contentType: String?) -> String.Encoding {
+        guard let ct = contentType?.lowercased() else { return .utf8 }
+        if ct.contains("gb18030") || ct.contains("gbk") || ct.contains("gb2312") {
+            let cf = CFStringConvertEncodingToNSStringEncoding(
+                CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue))
+            return String.Encoding(rawValue: cf)
+        }
+        if ct.contains("big5") {
+            let cf = CFStringConvertEncodingToNSStringEncoding(
+                CFStringEncoding(CFStringEncodings.big5.rawValue))
+            return String.Encoding(rawValue: cf)
+        }
+        return .utf8
     }
 
     private func emitTest(_ reqId: String, ok: Bool, model: String, error: String) {
