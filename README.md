@@ -1,6 +1,6 @@
-# Index · iPad 版（1.6.4）
+# Index · iPad 版（1.6.6）
 
-基于 **Index 1.6.1**（versionCode 43，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
+基于 **Index 1.6.2**（versionCode 44，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
 | 形态 | 布局 |
 | --- | --- |
@@ -187,8 +187,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.6.4（Build 46） |
-| 本次 ipa | `发布包/IndexPad-v1.6.4-unsigned.ipa`（620 KB，Codemagic `6b27e8b78b817e33158a9e48`，提交 `a13425b`） |
+| 版本 | 1.6.6（Build 48） |
+| 本次 ipa | `发布包/IndexPad-v1.6.6-unsigned.ipa`（构建中，完成后回填） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -288,6 +288,14 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 ---
 
 ## 七、更新记录
+
+### 1.6.5（Build 47）· 追问默认不重发历史图片
+
+1.6.4 真机对照：把图改成白底 JPEG 之后，**去掉历史图片、只留本轮这张**的请求能正常出解析（两条都成了）；但只要请求里带着早先消息里的图片，就是 HTTP 200 空正文。所以历史图片属于「必然失败项」，不该每次都先失败一次再降级。
+
+- `buildPayload` 默认省略早先消息里的图片，只在最后一条用户消息里保留。省略的图换成一句「这条消息原带的 N 张图片本次未随请求发送」。
+- 设置 → 模型配置 新增开关「追问时重发历史图片」，**默认关**；打开后行为回到 1.6.3（先带历史图，空了再降级）。
+- 原有的两级降级保留：去历史图 → 再去本轮图（纯文本）。
 
 ### 1.6.4（Build 46）· 图片改白底 JPEG，空响应两级降级
 

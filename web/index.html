@@ -93,6 +93,7 @@ input,textarea{font-family:inherit;font-size:inherit;color:inherit;}
 /* bot 气泡要拉满行宽：它是 flex 子项，不写 flex 就会缩到文字内在宽度，
    iPad 宽屏下会出现只剩 380px 的窄条、右侧大片空白 */
 .msg.bot .bubble{flex:1 1 auto;min-width:0;max-width:100%;background:var(--bg-soft);border:1px solid var(--line);padding:11px 14px;border-radius:var(--radius);border-top-left-radius:5px;word-break:break-word;}
+
 .msg.bot{min-width:0;}
 /* 被重新生成过的旧回答：保留但弱化，不再参与上下文 */
 .msg.bot.superseded .bubble{opacity:.55;}
@@ -339,6 +340,22 @@ html[data-theme="dark"] .sess-item.seled .sel-box::after{border-color:#0b0b0d;}
 }
 .sym-btn:active{transform:scale(.96);}
 .sym-btn[aria-expanded="true"]{color:var(--brand);border-color:rgba(79,124,255,.5);background:rgba(79,124,255,.12);}
+
+/* 上下文用量胶囊：输入区右上角，实时显示本篇对话进入请求的文本体积 */
+.ctx-chip{
+  flex:0 0 auto;margin-left:4px;display:inline-flex;align-items:center;gap:4px;
+  font-size:11px;line-height:1.6;color:var(--text-faint);padding:3px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--bg-soft);white-space:nowrap;
+  font-variant-numeric:tabular-nums;transition:.15s;cursor:pointer;
+}
+.ctx-chip:active{transform:scale(.96);}
+.ctx-chip .ctx-dot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.55;flex:0 0 auto;}
+.ctx-chip.warn{color:#b45309;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.13);}
+.ctx-chip.bad{color:#dc2626;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.13);}
+html[data-theme="dark"] .ctx-chip{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.10);color:var(--text-faint);}
+html[data-theme="dark"] .ctx-chip.warn{color:#fbbf24;border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.15);}
+html[data-theme="dark"] .ctx-chip.bad{color:#f87171;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.15);}
+@media (max-width:480px){ .ctx-chip{margin-left:auto;} .ctx-chip .ctx-lim{display:none;} }
 
 /* ---------------- 其他符号面板 ---------------- */
 .composer{position:relative;}
@@ -918,8 +935,8 @@ html,body{background:transparent!important;}
 #thread{padding:16px 14px 20px;gap:14px;}
 .msg.bot .bubble{
   background:linear-gradient(158deg,rgba(255,255,255,var(--lg-a1)),rgba(255,255,255,var(--lg-a2)) 55%,rgba(255,255,255,var(--lg-a3)))!important;
-  -webkit-backdrop-filter:blur(22px) saturate(170%);
-  backdrop-filter:blur(22px) saturate(170%);
+  -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(170%);
+  backdrop-filter:blur(var(--lg-blur)) saturate(170%);
   border:1px solid var(--lg-edge)!important;
   border-radius:24px!important;
   box-shadow:inset 0 1px 0 var(--lg-hi),inset 0 -18px 30px -26px rgba(0,0,0,.6),var(--lg-shadow);
@@ -962,8 +979,8 @@ html[data-tone="light"] .md code,html[data-tone="light"] .codeblock{background:r
 .drawer{
   background:linear-gradient(158deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.07) 100%),
              linear-gradient(0deg,var(--lg-tint),var(--lg-tint))!important;
-  -webkit-backdrop-filter:blur(40px) saturate(185%);
-  backdrop-filter:blur(40px) saturate(185%);
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.8)) saturate(185%);
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.8)) saturate(185%);
   border-right:1px solid var(--lg-edge)!important;
   border-radius:0 30px 30px 0;
   box-shadow:24px 0 60px -30px rgba(0,0,0,.7);
@@ -1004,16 +1021,16 @@ html[data-tone="light"] .sess-item.active{background:linear-gradient(158deg,rgba
 .sheet.show{background:rgba(6,8,14,.44)!important;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
 .sheet-card{
   background:linear-gradient(158deg,rgba(255,255,255,var(--lg-a1)) 0%,rgba(255,255,255,var(--lg-a2)) 52%,rgba(255,255,255,var(--lg-a3)) 100%)!important;
-  -webkit-backdrop-filter:blur(36px) saturate(190%)!important;
-  backdrop-filter:blur(36px) saturate(190%)!important;
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.6)) saturate(190%)!important;
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.6)) saturate(190%)!important;
   border-top:1px solid var(--lg-edge)!important;
   border-radius:32px 32px 0 0!important;
   box-shadow:inset 0 1px 0 var(--lg-hi),0 -24px 60px -24px rgba(0,0,0,.6);
 }
 .sheet-head{
   background:var(--lg-head)!important;
-  -webkit-backdrop-filter:blur(30px) saturate(180%);
-  backdrop-filter:blur(30px) saturate(180%);
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.35)) saturate(180%);
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.35)) saturate(180%);
   border-bottom:1px solid var(--lg-sep)!important;
   border-radius:32px 32px 0 0;
 }
@@ -1102,8 +1119,8 @@ html[data-theme="dark"] #sendBtn svg{stroke:#0b0b0d!important;}
 /* 符号面板 */
 .sym-panel{
   background:linear-gradient(158deg,rgba(255,255,255,var(--lg-a1)),rgba(255,255,255,var(--lg-a2)) 55%,rgba(255,255,255,var(--lg-a3)))!important;
-  -webkit-backdrop-filter:blur(34px) saturate(185%);
-  backdrop-filter:blur(34px) saturate(185%);
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.55)) saturate(185%);
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.55)) saturate(185%);
   border:1px solid var(--lg-edge)!important;
   border-radius:26px!important;
   box-shadow:inset 0 1px 0 var(--lg-hi),var(--lg-shadow)!important;
@@ -1116,7 +1133,7 @@ html[data-theme="dark"] #sendBtn svg{stroke:#0b0b0d!important;}
   position:fixed;left:50%;bottom:calc(96px + var(--safe-b));transform:translateX(-50%) translateY(8px);
   padding:9px 16px;border-radius:999px;font-size:12.5px;color:var(--text);z-index:200;
   background:linear-gradient(158deg,rgba(255,255,255,.3),rgba(255,255,255,.16));
-  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.1)) saturate(180%);backdrop-filter:blur(calc(var(--lg-blur) * 1.1)) saturate(180%);
   border:1px solid var(--lg-edge);box-shadow:inset 0 1px 0 var(--lg-hi),0 16px 30px -18px rgba(0,0,0,.7);
   opacity:0;pointer-events:none;transition:.22s ease;
 }
@@ -1132,8 +1149,8 @@ html[data-theme="dark"] #sendBtn svg{stroke:#0b0b0d!important;}
   border-radius:22px;
   background:linear-gradient(158deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.16) 48%,rgba(255,255,255,.10) 100%),
              linear-gradient(0deg,rgba(12,16,28,.26),rgba(12,16,28,.26));
-  -webkit-backdrop-filter:blur(42px) saturate(190%);
-  backdrop-filter:blur(42px) saturate(190%);
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.9)) saturate(190%);
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.9)) saturate(190%);
   border:1px solid var(--lg-edge);
   box-shadow:inset 0 1px 0 var(--lg-hi),0 24px 54px -18px rgba(0,0,0,.6);
   opacity:0;transform:scale(.94) translateY(-8px);transform-origin:top right;
@@ -1160,8 +1177,8 @@ html[data-tone="light"] .lg-menu{background:linear-gradient(158deg,rgba(255,255,
   position:absolute;left:0;right:0;bottom:0;border-radius:32px 32px 0 0;
   padding:8px 16px calc(20px + var(--safe-b));max-height:84dvh;overflow-y:auto;
   background:linear-gradient(158deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.18) 52%,rgba(255,255,255,.12) 100%);
-  -webkit-backdrop-filter:blur(36px) saturate(190%);
-  backdrop-filter:blur(36px) saturate(190%);
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.6)) saturate(190%);
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.6)) saturate(190%);
   border-top:1px solid var(--lg-edge);
   box-shadow:inset 0 1px 0 var(--lg-hi),0 -24px 60px -24px rgba(0,0,0,.6);
   transform:translateY(104%);transition:transform .46s cubic-bezier(.32,.72,0,1);scrollbar-width:none;
@@ -1292,8 +1309,8 @@ html[data-tone="light"] .msg-actions button{
 /* ---------- 创作工作台 ---------- */
 .tools{
   background:rgba(8,11,20,.62)!important;
-  -webkit-backdrop-filter:blur(38px) saturate(170%)!important;
-  backdrop-filter:blur(38px) saturate(170%)!important;
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.7)) saturate(170%)!important;
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.7)) saturate(170%)!important;
 }
 html[data-tone="light"] .tools{background:rgba(246,244,239,.62)!important;}
 .tools-head{
@@ -1413,8 +1430,8 @@ html[data-tone="light"] .lg-as-cancel{background:linear-gradient(158deg,rgba(255
   background:
     linear-gradient(158deg,rgba(255,255,255,.28),rgba(255,255,255,.16) 55%,rgba(255,255,255,.10)),
     linear-gradient(0deg,rgba(9,13,24,.66),rgba(9,13,24,.66))!important;
-  -webkit-backdrop-filter:blur(34px) saturate(180%)!important;
-  backdrop-filter:blur(34px) saturate(180%)!important;
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.55)) saturate(180%)!important;
+  backdrop-filter:blur(calc(var(--lg-blur) * 1.55)) saturate(180%)!important;
 }
 html[data-tone="light"] .sym-panel{
   background:linear-gradient(158deg,rgba(253,252,249,.97),rgba(249,247,243,.94) 55%,rgba(246,244,240,.92))!important;
@@ -1473,8 +1490,8 @@ html[data-theme="light"] .composer{
 }
 html[data-theme="dark"] .composer{
   background:linear-gradient(158deg,rgba(30,35,50,.94),rgba(17,21,33,.96))!important;
-  -webkit-backdrop-filter:blur(18px) saturate(160%)!important;
-  backdrop-filter:blur(18px) saturate(160%)!important;
+  -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 0.82)) saturate(160%)!important;
+  backdrop-filter:blur(calc(var(--lg-blur) * 0.82)) saturate(160%)!important;
   box-shadow:0 -16px 34px -26px rgba(0,0,0,.75)!important;
 }
 html[data-theme="light"] .composer-inner{
@@ -1804,6 +1821,7 @@ body.streaming .cursor{animation-duration:1.2s;}
     </label>
     <button type="button" class="sym-btn" id="symBtn" aria-expanded="false" aria-controls="symPanel">其他符号</button>
     <span class="hint" id="hint">本机直连模型接口 · 支持图片与文件</span>
+    <button type="button" class="ctx-chip" id="ctxChip" title="本篇对话进入请求的文本体积"><i class="ctx-dot"></i><span id="ctxNum">ctx 0 KB</span><span class="ctx-lim" id="ctxLim"> / 1000 KB</span></button>
   </div>
   <div class="composer-inner">
     <button type="button" class="attach-btn" id="attachBtn" aria-label="添加图片或文件">
@@ -1899,6 +1917,16 @@ body.streaming .cursor{animation-duration:1.2s;}
             <label class="switch"><input type="checkbox" id="reimgEnabled"><i></i></label>
           </div>
           <div class="cache-tip">默认关闭：早先消息里的图片不再跟着请求重发，只发本轮这张。不少中转/模型一次收到多张图会返回 HTTP 200 但正文为空（token 照扣），关掉更稳。</div>
+          <div class="row-line" style="margin-top:8px">
+            <span>工具调用轮数上限</span>
+            <label class="switch"><input type="checkbox" id="toolCapSwitch"><i></i></label>
+          </div>
+          <div class="cache-tip">开启后一次提问最多连续调用 3 轮工具，到点就停下来回答；关闭后上限放宽到 200 轮，只作兜底保护。</div>
+          <div class="row-line" style="margin-top:8px">
+            <span>上下文超额拦截发送</span>
+            <label class="switch"><input type="checkbox" id="ctxBlockSwitch"><i></i></label>
+          </div>
+          <div class="cache-tip">每篇上下文上限 1000 KB，输入框右上角实时显示。开启＝超过上限直接拦住不让发；关闭＝自动删除最早的消息把体积压回上限内。</div>
           <div class="row-line" style="margin-top:8px">
             <span>接口能力记忆</span>
             <span class="tip" id="capsSummary">暂无</span>
@@ -2328,7 +2356,7 @@ const LS_DRAFT= "comate.drafts.v1";
 /* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
 const LS_LIVE = "comate.live.v1";
 
-const APP_VERSION = "1.6.5";
+const APP_VERSION = "1.6.6";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -4115,6 +4143,7 @@ function renderAll(){
   renderThread();
   renderSessList();
   updateSendBtn();
+  refreshCtxChip();
   if(S.stickBottom) scrollBottom(true);
 }
 
@@ -5264,6 +5293,16 @@ async function sendCore(){
     return;
   }
 
+  // 上下文超额且设置为拦截时，直接不让发
+  if(ctxMode() === "block"){
+    const _s0 = currentSession();
+    const _kb0 = _s0 ? Math.round(ctxBytes(_s0) / 1024) : 0;
+    if(_kb0 >= ctxLimitKB()){
+      toast("上下文已 " + _kb0 + " KB，超过 " + ctxLimitKB() + " KB 上限，已拦截发送");
+      return;
+    }
+  }
+
   // 带图发送前先确认模型能读图：不支持时接口会直接报错，没必要白等一轮
   const imgCount = pending.filter(function(a){ return a && a.kind === "image"; }).length;
   if(imgCount && !(await visionGuard(_cfg, imgCount))) return;
@@ -5298,6 +5337,7 @@ async function sendCore(){
   }
   s.messages.push(bot);
   persist();
+  refreshCtxChip();
   if(!renderAppendTail()) renderThread();
   scrollBottom(true);
 
@@ -5367,6 +5407,98 @@ function resendHistoryImagesOn(){
 
 function thinkingOn(){
   try{ return localStorage.getItem("comate.think.v1") !== "0"; }catch(e){ return true; }
+}
+
+/* ---------------- 工具轮数上限 / 上下文体积 ---------------- */
+var LS_TOOLCAP = "comate.toolcap.v1";
+var LS_CTXOVER = "comate.ctxover.v1";
+var CTX_LIMIT_KB = 1000;      // 每篇上下文文本上限
+var HARD_ROUND_LIMIT = 200;   // 关掉轮数上限后的硬性保护
+
+/* 默认开启：最多 3 轮工具；关闭后放开到 200 轮，避免无限刷工具 */
+function toolCapOn(){
+  try{ return localStorage.getItem(LS_TOOLCAP) !== "0"; }catch(e){ return true; }
+}
+function maxToolRounds(){ return toolCapOn() ? MAX_TOOL_ROUNDS : HARD_ROUND_LIMIT; }
+function ctxLimitKB(){ return CTX_LIMIT_KB; }
+/* trim = 自动删除最早消息；block = 拦截发送 */
+function ctxMode(){
+  try{ return localStorage.getItem(LS_CTXOVER) === "block" ? "block" : "trim"; }catch(e){ return "trim"; }
+}
+
+function ctxTextBytes(str){
+  var s = String(str || "");
+  try{ return new TextEncoder().encode(s).length; }catch(e){ return s.length * 3; }
+}
+
+/* 只算文本体积：图片按占位符计，避免 base64 把数字撑爆 */
+function ctxMsgBytes(list){
+  var slim = [];
+  for(var i = 0; i < list.length; i++){
+    var m = list[i];
+    var o = { r: m.role, c: "" };
+    if(typeof m.content === "string") o.c = m.content;
+    else if(Array.isArray(m.content)){
+      o.c = m.content.map(function(p){
+        if(p && p.type === "image_url") return "[image]";
+        return (p && p.text) || "";
+      }).join("\n");
+    }
+    if(m.tool_calls) o.tc = m.tool_calls;
+    if(m.name) o.n = m.name;
+    slim.push(o);
+  }
+  return ctxTextBytes(JSON.stringify(slim));
+}
+
+/* 本篇对话进入请求的文本体积（UTF-8 字节）：system + 消息 + 工具定义 */
+function ctxBytes(session){
+  if(!session) return 0;
+  var payload;
+  try{ payload = buildPayload(session, null, toolsOn()); }catch(e){ return 0; }
+  var total = ctxTextBytes(payload.system_prompt || "");
+  total += ctxMsgBytes(payload.messages || []);
+  if(payload.tools) total += ctxTextBytes(JSON.stringify(payload.tools));
+  return total;
+}
+
+function refreshCtxChip(){
+  var chip = $("ctxChip"), num = $("ctxNum"), limEl = $("ctxLim");
+  if(!chip || !num) return;
+  var s = currentSession();
+  var kb = s ? (ctxBytes(s) / 1024) : 0;
+  var lim = ctxLimitKB();
+  var show = kb < 10 ? kb.toFixed(1) : String(Math.round(kb));
+  num.textContent = "ctx " + show + " KB";
+  if(limEl) limEl.textContent = " / " + lim + " KB";
+  chip.classList.toggle("warn", kb >= lim * 0.8 && kb < lim);
+  chip.classList.toggle("bad", kb >= lim);
+}
+
+/* 超额时按设置裁掉最早的消息，压回上限内（只裁剪本次请求体，不动本地记录） */
+function trimPayload(payload){
+  if(ctxMode() !== "trim") return;
+  var msgs = payload.messages || [];
+  var lim = ctxLimitKB() * 1024;
+  var base = ctxTextBytes(payload.system_prompt || "");
+  if(base + ctxMsgBytes(msgs) <= lim) return;
+
+  // 从最早的消息开始尝试塞进上限，塞不下就停，一次算出要丢多少条
+  var drop = 0;
+  var acc = base;
+  for(var j = 0; j < msgs.length; j++){
+    var one = ctxMsgBytes([msgs[j]]);
+    if(acc + one <= lim){ acc += one; drop = j + 1; }
+    else break;
+  }
+  // 至少保留最近一条，避免清空
+  drop = Math.min(drop, msgs.length - 1);
+  if(drop <= 0) return;
+  // 开头若是半截的工具往返，一并丢掉，保持 assistant/tool 成对
+  while(drop < msgs.length && (msgs[drop].role === "tool"
+        || (msgs[drop].role === "assistant" && msgs[drop].tool_calls))) drop++;
+  if(drop >= msgs.length) drop = Math.max(0, msgs.length - 1);
+  msgs.splice(0, drop);
 }
 
 const TOOL_RULES = "\n\n【工具使用约定】你可以调用本地工具把事真正做完，不要只给操作建议、更不要说做不到：\n"
@@ -5783,15 +5915,17 @@ async function requestChat(session, bot){
   S.streams = (S.streams || 0) + 1;
   NativeChat.keepAlive(true);
   const useTools = toolsOn();
+  const roundCap = maxToolRounds();
   let failed = null;
   const keepHistory = resendHistoryImagesOn();
   let omitHistory = !keepHistory;   // 历史图默认就不发；开关打开时先发，空了再降级
   let omitAll = false;              // 连本轮这张也去掉，退成纯文本
 
   try{
-    for(let round = 0; round <= MAX_TOOL_ROUNDS; round++){
+    for(let round = 0; round <= roundCap; round++){
       const payload = buildPayload(session, bot, useTools,
         { keepHistoryImages: keepHistory && !omitHistory, omitHistoryImages: omitHistory, omitAllImages: omitAll });
+      trimPayload(payload);
       const turn = await runOneRound(session, bot, payload);
       /* 接口对「带图片的请求」回了空（HTTP 200 却一个字没有、token 照扣）：
          第一层先去早先消息里的图片、只留本轮这张；仍空则第二层连本轮也去掉，退成纯文本，
@@ -5818,8 +5952,12 @@ async function requestChat(session, bot){
       if(turn.failed){ failed = turn.failed; break; }
       if(!turn.tools.length) break;
       if(!useTools) break;
-      if(round === MAX_TOOL_ROUNDS){
-        pushTrace(bot, { k: "run", n: "工具调用达到上限", d: "已连续执行 " + MAX_TOOL_ROUNDS + " 轮工具" });
+      if(round === roundCap){
+        if(toolCapOn()){
+          pushTrace(bot, { k: "run", n: "工具调用达到上限", d: "已连续执行 " + roundCap + " 轮工具" });
+        }else{
+          pushTrace(bot, { k: "run", n: "工具调用轮数过多，已暂停", d: "已连续执行 " + roundCap + " 轮工具，先给你现有结果" });
+        }
         break;
       }
 
@@ -5896,6 +6034,7 @@ async function requestChat(session, bot){
     // 收尾只替掉末尾这一条（页脚按钮、耗时、用量），不再重建整屏
     if(!renderLastBot(bot)) renderThread();
     updateSendBtn();
+    refreshCtxChip();
     renderSessList();          // 清掉抽屉里的「生成中」
     scrollBottom();
     scroller.style.scrollBehavior = "";
@@ -6690,6 +6829,10 @@ function renderToolsSwitch(){
   if(think) think.checked = thinkingOn();
   const reimg = $("reimgEnabled");
   if(reimg) reimg.checked = resendHistoryImagesOn();
+  const cap = $("toolCapSwitch");
+  if(cap) cap.checked = toolCapOn();
+  const cblock = $("ctxBlockSwitch");
+  if(cblock) cblock.checked = (ctxMode() === "block");
 }
 
 $("toolsEnabled").addEventListener("change", function(e){
@@ -6707,6 +6850,24 @@ $("reimgEnabled").addEventListener("change", function(e){
   toast(e.target.checked
     ? "追问时会重发历史图片（部分接口会因此返回空正文）"
     : "已关闭：追问只发本轮图片");
+});
+
+$("toolCapSwitch").addEventListener("change", function(e){
+  try{ localStorage.setItem(LS_TOOLCAP, e.target.checked ? "1" : "0"); }catch(err){}
+  toast(e.target.checked ? "工具调用限制为 3 轮" : "已放开轮数上限（最多 200 轮保护）");
+});
+
+$("ctxBlockSwitch").addEventListener("change", function(e){
+  try{ localStorage.setItem(LS_CTXOVER, e.target.checked ? "block" : "trim"); }catch(err){}
+  toast(e.target.checked ? "超额时拦截发送" : "超额时自动删除最早的消息");
+  refreshCtxChip();
+});
+
+var ctxChipEl = $("ctxChip");
+if(ctxChipEl) ctxChipEl.addEventListener("click", function(){
+  const s = currentSession();
+  const kb = s ? Math.round(ctxBytes(s) / 1024) : 0;
+  toast("本篇上下文 " + kb + " KB / " + ctxLimitKB() + " KB · 超额时" + (ctxMode() === "block" ? "拦截发送" : "自动删除最早的消息"));
 });
 
 /* ================= 其他符号 ================= */
@@ -7352,6 +7513,7 @@ init();
     // 应用栏 / 导航栏的颜色交给原生，WebView 重绘后再刷一次，避免停在旧主题色
     setTimeout(function(){ try{ refreshChrome(); }catch(e){} }, 0);
     setTimeout(function(){ try{ refreshChrome(); }catch(e){} }, 120);
+    try{ applyGlass(); }catch(e){}
   }
 
   function applyWall(){
@@ -7400,9 +7562,30 @@ init();
     try{ if(iosHandler()) nativeCall("statusBarDark", [!light]); }catch(e){}
   }
 
+  // 两种色调下玻璃各层的基础值（与 CSS :root / html[data-tone="light"] 保持一致）
+  var TONE_BASE = {
+    dark:  { a1: .34, a2: .18, a3: .10 },
+    light: { a1: .74, a2: .54, a3: .42 }
+  };
+
+  /** 玻璃强度：同时驱动模糊、内层透明度、描边、高光、阴影，纯色背景也能看出变化 */
   function applyGlass(){
-    var s = state.glass / 100;
-    root.style.setProperty('--lg-blur', (18 * s).toFixed(1) + 'px');
+    var k = Math.max(0.5, Math.min(1.5, state.glass / 100));
+    var light = root.dataset.tone === 'light';
+    var base = TONE_BASE[light ? 'light' : 'dark'];
+    var cl = function(v){ return Math.max(0, Math.min(1, v)); };
+    root.style.setProperty('--lg-blur', (22 * k).toFixed(1) + 'px');
+    root.style.setProperty('--lg-a1', cl(base.a1 * k).toFixed(3));
+    root.style.setProperty('--lg-a2', cl(base.a2 * k).toFixed(3));
+    root.style.setProperty('--lg-a3', cl(base.a3 * k).toFixed(3));
+    root.style.setProperty('--lg-edge', 'rgba(255,255,255,' + cl((light ? 0.9 : 0.22) * k).toFixed(3) + ')');
+    root.style.setProperty('--lg-hi', 'rgba(255,255,255,' + cl((light ? 0.95 : 0.62) * k).toFixed(3) + ')');
+    root.style.setProperty('--lg-field', light
+      ? 'rgba(255,255,255,' + cl(0.55 * k).toFixed(3) + ')'
+      : 'rgba(255,255,255,' + cl(0.12 * k).toFixed(3) + ')');
+    root.style.setProperty('--lg-shadow', light
+      ? '0 24px 50px -28px rgba(24,34,56,' + cl(0.45 * k).toFixed(3) + ')'
+      : '0 26px 50px -28px rgba(0,0,0,' + cl(0.85 * k).toFixed(3) + ')');
   }
 
   function save(){
@@ -7458,7 +7641,6 @@ init();
       '</div>' +
       '<div class="lg-divider"></div>' +
       '<div class="lg-slider-row"><span class="k">玻璃强度</span><input type="range" id="lgGlass" min="50" max="150" value="100"><span class="v" id="lgGlassV">100</span></div>' +
-      '<p class="lg-tip">玻璃自动跟随外观切换明暗，不再需要挑颜色或换壁纸。</p>' +
     '</div>';
   document.body.appendChild(sheet);
 
@@ -7613,11 +7795,12 @@ init();
   syncUI();
   applyWall();
   syncThemeLabel();
+  try{ refreshCtxChip(); }catch(e){}
 
   try{
     new MutationObserver(function(){
       var th = root.dataset.theme === 'light' ? 'light' : 'dark';
-      if(root.dataset.tone !== th) root.dataset.tone = th;
+      if(root.dataset.tone !== th){ root.dataset.tone = th; try{ applyGlass(); }catch(e){} }
     }).observe(root, { attributes:true, attributeFilter:['data-theme'] });
   }catch(e){}
 
