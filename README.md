@@ -1,4 +1,4 @@
-# Index · iPad 版（1.6.7）
+# Index · iPad 版（1.7.2.R）
 
 基于 **Index 1.6.2**（versionCode 44，Android / WebView 版）的同一份 `index.html` 构建的（iOS 侧多几处：相册选择面板、签名剩余天数、导出合并按钮） **iPad 原生壳**，功能与手机版完全一致，界面按 iPad 做了双形态适配：
 
@@ -187,8 +187,8 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 | --- | --- |
 | Bundle ID | `cn.comate.indexpad` |
 | 显示名称 | Index |
-| 版本 | 1.6.7（Build 49） |
-| 本次 ipa | `发布包/IndexPad-v1.6.7-unsigned.ipa`（647 KB，GitHub Actions `50748845500`，提交 `c7403f4`） |
+| 版本 | 1.7.2.R（Build 50） |
+| 本次 ipa | `发布包/IndexPad-v1.7.2.R-unsigned.ipa`（构建中，Codemagic / GitHub Actions 云构建，未签名需自签） |
 | 最低系统 | iOS 15.0 |
 | 支持设备 | iPhone（仅竖屏）/ iPad（四方向） |
 | 架构 | arm64 |
@@ -288,6 +288,17 @@ Swift 侧支持的命令：`chat` / `cancel` / `test` / `keepAlive` / `clearCach
 ---
 
 ## 七、更新记录
+
+### 1.7.2.R（Build 50）· 图像链路整块对齐 1.4.0
+
+与 Android 1.7.2.R 同源的处置：把前端图像实现按 1.4.0 原样重做，其余能力保留。逐函数核对确认**选图、压缩、裁剪、上传四环在 1.4.0 与 1.6.7 本就逐字相同**（`isImageFile` / `compressImage` / `nativeImagePicker` / `pickToolImage` / `loadImageEl` / `toolAttachments` / `visionGuard` / `editImageByOps` / `gridImageOf` / `msgHTML` 归一化行尾后全部一致），真正需要回退的只有下面三处。
+
+- **追问不再剔除历史图片**：删掉 `buildPayload` 的 `opts` 参数与「这条消息原带的 N 张图片本次未随请求发送」占位，早先消息里的图片一律照常进 `image_url`（1.4.0 行为）。
+- **三层图片降级重试全部移除**：删掉「同 payload 原样重发一次」「去掉历史图重试」「连本轮图也去掉退成纯文本」三级链路，以及配套的 `hasTurnImages` / `hasHistoryImages` / `payloadHasImages` / `payloadImageCount` / `sameRetry` / `omitHistory` / `omitAll`。
+- **放大图令牌表移除**：删掉 `zoomMap` / `zoomSeq` / `zoomToken`，缩略图的 `data-zoom` 重新直接存真实图片地址，点击时原样读取，不再出现「这张图的预览已释放，重发一次即可查看」。
+- **设置页同步收口**：「追问时重发历史图片」开关及其 `comate.reimg.v1` 配置项一并删除。
+- **保留不变**：诊断日志与导出、上下文体积胶囊与超额拦截、工具调用轮数上限、接口能力记忆、流式回收保护与中断补丁、空响应提示、导出面板、横竖屏适配、玻璃强度。
+- **版本号**：页面 `APP_VERSION` 显式带 `R`（`1.7.2.R`）；`Info.plist` 的 `CFBundleShortVersionString` 只能是数字点分，故写 `1.7.2`，Build 号 49 → 50。
 
 ### 1.6.7（Build 49）· 空响应定位工具 + 图片通道自检
 
