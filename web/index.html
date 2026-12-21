@@ -1980,6 +1980,9 @@ body.streaming .cursor{animation-duration:1.2s;}
 
           <div class="cache-tip" style="margin-top:14px">遇到「发了消息没有回答」「图片发不出去」这类问题，导出诊断日志：里面记录了每一次请求的规模、接口返回与错误，<b>不含 API Key，也不含聊天正文</b>。</div>
           <button class="btn-ghost" id="btnExportDiag" style="width:100%">导出诊断日志</button>
+
+          <div class="cache-tip" style="margin-top:14px">图片相关问题先跑这两项自检：<b>①</b> 校验「完成裁切」与「跳过裁切」出来的是不是同一种编码；<b>②</b> 拿同一张图分别按 JPEG 与无损 PNG 各发一次，看模型是不是都读得到。两项结果都会写进诊断日志。</div>
+          <button class="btn-ghost" id="btnImgCheck" style="width:100%">图片通道自检</button>
         </div>
 
       </div>
@@ -2063,6 +2066,28 @@ body.streaming .cursor{animation-duration:1.2s;}
       <div class="cache-tip">只导出对话正文：标题、列表、引用原样保留，思考过程以引用块呈现，工具调用不写进文件。</div>
       <button class="btn-primary" id="btnExpSave">保存为 .md 文件</button>
       <button class="btn-ghost" id="btnExpShare">分享给其他应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图片通道自检（1.6.7） -->
+<div class="sheet" id="imgCheckSheet">
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <b>图片通道自检</b>
+      <button class="icon-btn" id="btnCloseImgCheck" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="cache-tip" id="imgCheckTip">样本取当前对话里最近的一张图片。① 走真实编码器，不另写一套逻辑；② 会真发两次小请求。</div>
+      <button class="btn-ghost" id="btnCheckA">① 校验裁切分支的格式与编码</button>
+      <button class="btn-ghost" id="btnCheckB">② 实测无损 PNG 能否被模型读取</button>
+      <div class="field">
+        <label>自检结果 <span class="tip" id="imgCheckMeta"></span></label>
+        <textarea id="imgCheckOut" readonly spellcheck="false" style="height:40vh;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.6;resize:none"></textarea>
+      </div>
+      <button class="btn-primary" id="btnImgCheckLog">写入诊断日志</button>
     </div>
   </div>
 </div>
@@ -2356,7 +2381,7 @@ const LS_DRAFT= "comate.drafts.v1";
 /* 正在流式输出的那条回答（边收边存，进程被系统回收后靠它接上） */
 const LS_LIVE = "comate.live.v1";
 
-const APP_VERSION = "1.6.6";
+const APP_VERSION = "1.6.7";
 const DEFAULT_SYS = "你是 Index，一个严谨、务实的 AI 助手。默认使用简体中文回答；结论先行，必要时用列表和表格；代码必须完整可运行，不要用省略号代替关键逻辑。";
 
 const S = {
@@ -2485,6 +2510,278 @@ function exportDiag(){
     toast("当前环境无法直接保存日志");
   }
 }
+
+/* ================= 图片通道自检（1.6.7） ================= */
+/* 回答两个问题，都写进诊断日志：
+   ①「完成裁切」与「跳过裁切」会不会改变文件格式或编码 —— 走原生的真实编码器；
+   ② 无损 PNG 会不会影响模型读取 —— 同一张图、同一句提问，JPEG / PNG 各发一次。 */
+const IMG_CHECK = { rows: [], jpeg: null, png: null, sample: "", busy: false, resolve: null };
+
+function imgCheckOut(line){
+  const box = $("imgCheckOut");
+  if(!box) return;
+  box.value += (box.value ? "\n" : "") + line;
+  box.scrollTop = box.scrollHeight;
+}
+function imgCheckClear(){
+  const box = $("imgCheckOut");
+  if(box) box.value = "";
+}
+function imgCheckMeta(s){
+  const el = $("imgCheckMeta");
+  if(el) el.textContent = s || "";
+}
+
+/* 样本：优先用待发送的附件，其次用本会话最近一条带图的用户消息 */
+function imgCheckSample(){
+  for(let i = pending.length - 1; i >= 0; i--){
+    const a = pending[i];
+    if(a && a.kind === "image" && a.dataUrl) return a;
+  }
+  const s = currentSession();
+  if(s){
+    for(let i = (s.messages || []).length - 1; i >= 0; i--){
+      const m = s.messages[i];
+      const list = (m && m.attachments) || [];
+      for(let j = list.length - 1; j >= 0; j--){
+        const a = list[j];
+        if(a && a.kind === "image" && a.dataUrl) return a;
+      }
+    }
+  }
+  return null;
+}
+
+/* 原生自检结果回传 */
+window.__selfCheck = function(payload){
+  const r = IMG_CHECK.resolve;
+  IMG_CHECK.resolve = null;
+  if(r) r(payload || {});
+};
+function nativeSelfCheck(name, dataUrl){
+  return new Promise(function(resolve){
+    if(!iosHandler()){ resolve({ ok:false, error:"这项自检只在 iPad 端可用（需要原生编码器）" }); return; }
+    let done = false;
+    const finish = function(v){ if(done) return; done = true; resolve(v); };
+    IMG_CHECK.resolve = finish;
+    setTimeout(function(){ IMG_CHECK.resolve = null; finish({ ok:false, error:"原生 20 秒没有回结果" }); }, 20000);
+    nativeCall("selfCheckImage", [String(name || "image.jpg"), String(dataUrl || "")]);
+  });
+}
+
+function fmtKB_(n){ return fmtBytes(Number(n) || 0); }
+
+/* ① 格式与编码对比 */
+async function runImgCheckA(){
+  if(IMG_CHECK.busy) return;
+  const a = imgCheckSample();
+  if(!a){ toast("先在对话框里加一张图片"); imgCheckClear(); imgCheckOut("没有可用样本：请先在对话框添加一张图片。"); return; }
+  IMG_CHECK.busy = true;
+  IMG_CHECK.rows = [];
+  imgCheckClear();
+  IMG_CHECK.sample = a.name || "image.jpg";
+  imgCheckOut("样本：" + IMG_CHECK.sample + " · " + fmtKB_(a.size));
+  imgCheckOut("① 用真实编码器分别跑「跳过裁切 / 完成裁切」，再生成一份无损 PNG 作对照…");
+  imgCheckMeta("① 运行中…");
+  diag("selfcheck", "① 开始 · 样本 " + IMG_CHECK.sample + " · " + fmtKB_(a.size));
+  try{
+    const res = await nativeSelfCheck(IMG_CHECK.sample, a.dataUrl);
+    if(!res || !res.ok){
+      imgCheckOut("① 失败：" + ((res && res.error) || "未知错误"));
+      imgCheckMeta("① 失败");
+      diag("selfcheck", "① 失败 · " + ((res && res.error) || "未知错误"));
+      return;
+    }
+    IMG_CHECK.rows = res.rows || [];
+    imgCheckOut("");
+    imgCheckOut("源图 " + (res.srcW || 0) + "×" + (res.srcH || 0));
+    imgCheckOut("分支                 mime        字节      尺寸        长边档 质量  魔数");
+    IMG_CHECK.rows.forEach(function(r){
+      if(r.error){
+        imgCheckOut(pad_(r.label, 20) + r.error);
+        return;
+      }
+      imgCheckOut(pad_(r.label, 20) + pad_(String(r.mime || "?"), 11)
+        + pad_(String(r.bytes || 0), 9) + pad_((r.width || 0) + "×" + (r.height || 0), 12)
+        + pad_(String(r.edge || "-"), 6) + pad_(String(r.quality || "-"), 5) + String(r.head || "?"));
+      if(r.branch === "done-full" && r.dataUrl) IMG_CHECK.jpeg = r;
+      if(r.branch === "lossless" && r.dataUrl) IMG_CHECK.png = r;
+    });
+    imgCheckOut("");
+    imgCheckOut("结论① " + (res.verdict || "（无）"));
+    // 体积对比单独一行，PNG 通常大很多，这是不建议改无损的直接原因
+    if(IMG_CHECK.jpeg && IMG_CHECK.png){
+      const jb = Number(IMG_CHECK.jpeg.bytes) || 0, pb = Number(IMG_CHECK.png.bytes) || 0;
+      const times = jb > 0 ? (pb / jb) : 0;
+      imgCheckOut("体积对比 PNG / JPEG = " + (times ? times.toFixed(2) + " 倍" : "?")
+        + "（" + fmtKB_(pb) + " vs " + fmtKB_(jb) + "）");
+    }
+    imgCheckMeta("① 完成");
+    diag("selfcheck", "① 完成 · " + (res.verdict || ""));
+    IMG_CHECK.rows.forEach(function(r){
+      diag("selfcheck", "① " + (r.label || "?") + " 分支=" + (r.branch || "?")
+        + " 源=" + (r.src || "?") + " mime=" + (r.mime || "?")
+        + " 字节=" + (r.bytes || r.error || "-")
+        + " " + (r.width || 0) + "×" + (r.height || 0)
+        + " 长边档=" + (r.edge || 0) + " 质量=" + (r.quality || 0) + " 魔数=" + (r.head || "?"));
+    });
+  }catch(e){
+    imgCheckOut("① 异常：" + ((e && e.message) || e));
+    diag("selfcheck", "① 异常 · " + ((e && e.message) || e));
+  }finally{
+    IMG_CHECK.busy = false;
+  }
+}
+
+function pad_(s, n){
+  let t = String(s == null ? "" : s);
+  // 中文按两格算，这里只求对齐好看
+  let w = 0;
+  for(const ch of t){ w += /[\u4e00-\u9fa5]/.test(ch) ? 2 : 1; }
+  while(w < n){ t += " "; w++; }
+  return t;
+}
+
+/* ② 无损格式能不能被模型读到：同一张图、同一句提问，JPEG 与 PNG 各发一次 */
+function probeImageRead(dataUrl, label){
+  return new Promise(function(resolve){
+    const cfg = getCfg();
+    if(!cfg.base_url || !cfg.api_key || !cfg.model){
+      resolve({ label: label, error: "接口未配置" });
+      return;
+    }
+    if(!NativeChat.has()){ resolve({ label: label, error: "未检测到 App 运行环境" }); return; }
+    let chunkN = 0, charN = 0, text = "";
+    const t0 = Date.now();
+    const payload = {
+      base_url: cfg.base_url,
+      api_key: cfg.api_key,
+      model: cfg.model,
+      system_prompt: "你是图片理解助手，回答要短。",
+      temperature: 0,
+      thinking: false,
+      max_tokens: 160,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: "这张图片里有什么？用一句话回答。" },
+          { type: "image_url", image_url: { url: dataUrl } }
+        ]
+      }]
+    };
+    let err = "", done = false;
+    const finish = function(v){ if(done) return; done = true; resolve(v); };
+    const h = NativeChat.chat(payload, {
+      onDelta: function(d){ chunkN++; charN += String(d || "").length; text += String(d || ""); }
+    });
+    // 60 秒兜底：自检不能让界面一直转，超时就取消并如实记「超时」
+    const timer = setTimeout(function(){
+      try{ NativeChat.cancel(h.id); }catch(e){}
+      finish({ label: label, chunkN: chunkN, chars: charN, error: "60 秒超时（已取消）", text: "", ms: 60000 });
+    }, 60000);
+    h.promise.then(function(){}, function(e){
+      // 报错（HTTP 400 / 网关拒收 / 超时）和「空响应」要分开记：
+      // 前者说明这个格式压根不被接受，后者才是本次故障的那种情况
+      err = (e && e.message) || "请求失败";
+    }).then(function(){
+      clearTimeout(timer);
+      finish({ label: label, chunkN: chunkN, chars: charN, error: err,
+               text: text.replace(/\s+/g, " ").slice(0, 80), ms: Date.now() - t0 });
+    });
+  });
+}
+
+async function runImgCheckB(){
+  if(IMG_CHECK.busy) return;
+  if(!IMG_CHECK.jpeg || !IMG_CHECK.png){
+    toast("先跑 ① 生成对照样本");
+    imgCheckOut("");
+    imgCheckOut("② 需要 ① 的结果：先点上面的「① 校验裁切分支的格式与编码」。");
+    return;
+  }
+  IMG_CHECK.busy = true;
+  imgCheckMeta("② 运行中…");
+  imgCheckOut("");
+  imgCheckOut("② 同一张图、同一句提问，分别按 JPEG 与无损 PNG 发一次…");
+  diag("selfcheck", "② 开始 · JPEG " + fmtKB_(IMG_CHECK.jpeg.bytes)
+       + " / PNG " + fmtKB_(IMG_CHECK.png.bytes));
+  try{
+    const a = await probeImageRead(IMG_CHECK.jpeg.dataUrl, "JPEG");
+    imgCheckOut(fmtProbe_(a));
+    diag("selfcheck", "② " + fmtProbe_(a));
+    const b = await probeImageRead(IMG_CHECK.png.dataUrl, "PNG");
+    imgCheckOut(fmtProbe_(b));
+    diag("selfcheck", "② " + fmtProbe_(b));
+    imgCheckOut("");
+    let verdict = "";
+    if(a.error || b.error){
+      verdict = "未能实测（" + (a.error || b.error) + "）";
+    }else if(a.chars > 0 && b.chars > 0){
+      verdict = "两种格式模型都读到了：无损 PNG 不影响读取（JPEG " + a.chars + " 字 / PNG " + b.chars + " 字）";
+    }else if(a.chars > 0 && b.chars === 0){
+      verdict = "只有 JPEG 读到、PNG 没有返回内容：这家接口/网关对 PNG 有问题，不要换无损";
+    }else if(b.chars > 0 && a.chars === 0){
+      verdict = "只有 PNG 读到、JPEG 没有返回内容：这一侧更像服务端偶发空响应（与格式无关）";
+    }else{
+      verdict = "两种都 0 字：这次是接口空响应，与图片格式无关（可再跑一次看是否偶发）";
+    }
+    imgCheckOut("结论② " + verdict);
+    imgCheckMeta("② 完成");
+    diag("selfcheck", "② 结论 · " + verdict);
+  }catch(e){
+    imgCheckOut("② 异常：" + ((e && e.message) || e));
+    diag("selfcheck", "② 异常 · " + ((e && e.message) || e));
+  }finally{
+    IMG_CHECK.busy = false;
+  }
+}
+
+function fmtProbe_(r){
+  if(r.error) return pad_(r.label, 6) + "失败：" + r.error;
+  return pad_(r.label, 6) + "chunk " + r.chunkN + " · 正文 " + r.chars + " 字 · "
+    + r.ms + " ms" + (r.chars ? " · 回：" + r.text : " · 空响应");
+}
+
+function openImgCheck(){
+  const sheet = $("imgCheckSheet");
+  if(!sheet) return;
+  const a = imgCheckSample();
+  const tip = $("imgCheckTip");
+  if(tip){
+    tip.textContent = a
+      ? ("样本：" + (a.name || "image.jpg") + " · " + fmtKB_(a.size) + "。① 走真实编码器；② 会真发两次小请求。")
+      : "当前没有可用样本：先在对话框添加一张图片，再回来跑自检。";
+  }
+  imgCheckClear();
+  IMG_CHECK.jpeg = null;
+  IMG_CHECK.png = null;
+  IMG_CHECK.rows = [];
+  imgCheckMeta("");
+  sheet.classList.add("show");
+}
+function closeImgCheck(){
+  const sheet = $("imgCheckSheet");
+  if(sheet) sheet.classList.remove("show");
+}
+
+if($("btnImgCheck")) $("btnImgCheck").addEventListener("click", openImgCheck);
+if($("btnCloseImgCheck")) $("btnCloseImgCheck").addEventListener("click", closeImgCheck);
+if($("imgCheckSheet")) $("imgCheckSheet").addEventListener("click", function(e){
+  if(e.target.id === "imgCheckSheet") closeImgCheck();
+});
+if($("btnCheckA")) $("btnCheckA").addEventListener("click", runImgCheckA);
+if($("btnCheckB")) $("btnCheckB").addEventListener("click", runImgCheckB);
+if($("btnImgCheckLog")) $("btnImgCheckLog").addEventListener("click", function(){
+  const box = $("imgCheckOut");
+  const t = box ? box.value : "";
+  if(!t){ toast("还没有自检结果"); return; }
+  // 结果拆行写进日志，导出时按 [selfcheck] 就能全部捞出来
+  t.split("\n").forEach(function(line){
+    if(line.trim()) diag("selfcheck", "结果 · " + line.slice(0, 300));
+  });
+  diag("selfcheck", "用户把自检结果写入日志");
+  toast("已写入诊断日志，可在「导出诊断日志」里带走");
+});
 
 window.addEventListener("error", function(e){
   if(!e) return;
@@ -5638,6 +5935,21 @@ function buildPayload(session, bot, withTools, opts){
   return payload;
 }
 
+/* 这一份请求体里有没有图片 / 有几张（自动重发与降级调度的判定依据） */
+function payloadHasImages(payload){
+  return payloadImageCount(payload) > 0;
+}
+function payloadImageCount(payload){
+  try{
+    let n = 0;
+    (payload.messages || []).forEach(function(m){
+      if(!Array.isArray(m.content)) return;
+      m.content.forEach(function(p){ if(p && p.type === "image_url") n++; });
+    });
+    return n;
+  }catch(e){ return 0; }
+}
+
 /* 跑一轮流式：把内容写进 bot，返回这一轮请求到的工具调用 */
 async function runOneRound(session, bot, payload){
   let rafId = null;
@@ -5898,15 +6210,24 @@ async function runOneRound(session, bot, payload){
   }
   // 兜底：流正常结束却一个字都没有（服务端 200 空响应、或请求体被网关吞掉），
   // 不要让用户只看到一个空气泡 —— 直接说清现象和可以马上试的办法。
-  if(!failed && !bot.content && !bot.reasoning){
+  /* 1.6.7：正文为空但拿到了工具调用 —— 这不是「空响应」。
+     原先这里先判空、把 bot.content 写成提示语，再 `tools: failed ? [] : turnTools`
+     把工具一起丢掉；结果是一轮能跑的对话变成「接口没有返回任何内容」。
+     现在工具与 failed 解耦：有工具就交给上层按工具轮次继续。 */
+  const onlyTools = !failed && !empty && !charN && !reasonN && turnTools.length > 0;
+  if(!failed && !bot.content && !bot.reasoning && !onlyTools){
     failed = "接口没有返回任何内容";
     empty = true;
     bot.emptyHint = true;
     bot.content = "⚠️ 这一轮没有收到任何内容。可以按顺序试：① 新建对话再问；② 去掉图片后重发；③ 换一个模型。";
     diag("chat-empty", "流已结束但正文与思考都为空");
   }
+  if(onlyTools){
+    diag("chat-only-tools", "流已结束 · 正文为空但收到工具调用 " + turnTools.length + " 个");
+  }
   if(failed && /没有任何返回|没有解析出正文/.test(failed)) empty = true;
-  return { tools: failed ? [] : turnTools, failed: failed, empty: empty };
+  return { tools: turnTools, failed: failed, empty: empty,
+           onlyTools: onlyTools, chunks: chunkN, chars: charN };
 }
 
 async function requestChat(session, bot){
@@ -5920,6 +6241,9 @@ async function requestChat(session, bot){
   const keepHistory = resendHistoryImagesOn();
   let omitHistory = !keepHistory;   // 历史图默认就不发；开关打开时先发，空了再降级
   let omitAll = false;              // 连本轮这张也去掉，退成纯文本
+  // 1.6.7：完全相同的 payload 自动重发（只做一次）。日志里这个故障时好时坏，
+  // 一次原样重发就能救回大部分会话，成本只有一次 token。
+  let sameRetry = false;
 
   try{
     for(let round = 0; round <= roundCap; round++){
@@ -5927,6 +6251,25 @@ async function requestChat(session, bot){
         { keepHistoryImages: keepHistory && !omitHistory, omitHistoryImages: omitHistory, omitAllImages: omitAll });
       trimPayload(payload);
       const turn = await runOneRound(session, bot, payload);
+      /* 只回了工具调用、没有正文：给用户一句说明，工具照常执行（1.6.7） */
+      if(turn.onlyTools){
+        pushTrace(bot, { k: "run", n: "接口只返回了工具调用、没有正文",
+          d: "已按工具结果继续跑这一轮；若最终仍没有正文，说明这家接口的流式只回 tool_calls" });
+        refreshTrace(bot);
+      }
+      /* 1.6.7：带图且这一轮彻底空（0 chunk）时，先拿「完全相同的 payload」重发一次，
+         仍然空才走下面的两级降级 —— 降级改动请求内容，代价比原样重发大得多。 */
+      if(turn.empty && !sameRetry && payloadHasImages(payload)){
+        sameRetry = true;
+        if(bot.emptyHint){ bot.emptyHint = false; bot.content = ""; bot.reasoning = ""; }
+        pushTrace(bot, { k: "run", n: "接口没返回内容，原样重发一次",
+          d: "同一份请求再发一次（服务端偶发空响应；不改内容，成本只有一次 token）" });
+        diag("chat-retry", "空响应，对完全相同的 payload 自动重发一次"
+             + " · 图片 " + payloadImageCount(payload) + " 张"
+             + " · chunk " + (turn.chunks || 0));
+        round--;
+        continue;
+      }
       /* 接口对「带图片的请求」回了空（HTTP 200 却一个字没有、token 照扣）：
          第一层先去早先消息里的图片、只留本轮这张；仍空则第二层连本轮也去掉，退成纯文本，
          至少保证用户能拿到回答。两次降级各只做一次，不循环。 */
@@ -6002,6 +6345,14 @@ async function requestChat(session, bot){
   }catch(e){
     if(!bot.content) bot.content = "⚠️ " + ((e && e.message) || "出错了");
   }finally{
+    /* 1.6.7：整轮只回了工具调用（或工具轮全部跑完仍没有正文）时，别留一个空气泡。
+       这时 failed 是 null、内容为空 —— 必须在这里补一句，否则用户看到的是「完成了但什么都没有」。 */
+    if(!failed && !bot.content && !bot.reasoning){
+      bot.content = "⚠️ 接口只返回了工具调用、没有正文。可以按顺序试："
+        + "① 关掉「请求时开启工具」后重发；② 换一个模型；③ 新建对话再问。";
+      bot.emptyHint = true;
+      diag("chat-only-tools", "整轮没有任何正文，已补提示（工具调用不作为回答展示）");
+    }
     bot.streaming = false;
     syncThink(bot);
     sealTrace(bot);

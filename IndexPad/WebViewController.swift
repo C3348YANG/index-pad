@@ -220,10 +220,11 @@ final class WebViewController: UIViewController {
 
     private func presentCrop(item: (name: String, image: UIImage), name: String, light: Bool) {
         let vc = CropViewController(image: item.image, index: cropIndex, total: cropTotal, light: light)
-        vc.onFinish = { [weak self] cropped in
+        vc.onFinish = { [weak self, weak vc] cropped in
             guard let self = self else { return }
+            let branch = vc?.branch ?? "done"
             self.dismiss(animated: true) {
-                self.encodeAndSend(cropped, name: name)
+                self.encodeAndSend(cropped, name: name, branch: branch)
                 if !self.cropQueue.isEmpty { self.cropQueue.removeFirst() }
                 self.cropIndex += 1
                 self.presentNextCrop()
@@ -241,17 +242,20 @@ final class WebViewController: UIViewController {
     }
 
     /// 裁剪（或跳过）后的图压缩并发回页面，然后由调用方继续下一张
-    private func encodeAndSend(_ image: UIImage, name: String) {
+    private func encodeAndSend(_ image: UIImage, name: String, branch: String = "done") {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self = self, let entry = self.encodeEntry(image, name: name) else {
-                DiagLog.shared.add("[原生] 图片编码失败 name=\(name)")
+            guard let self = self, let entry = self.encodeEntry(image, name: name, branch: branch) else {
+                DiagLog.shared.add("[原生] 图片编码失败 name=\(name) 分支=\(branch)")
                 return
             }
             if let d = entry["dataUrl"] as? String {
                 let mime = (entry["mime"] as? String) ?? "?"
-                DiagLog.shared.add("[原生] 图片编码完成 name=\(name) \(entry["width"] ?? 0)×\(entry["height"] ?? 0)"
+                DiagLog.shared.add("[原生] 图片编码完成 name=\(name) 分支=\(branch)"
+                                   + " 源=\(image.size.width * image.scale)×\(image.size.height * image.scale)"
+                                   + " 出=\(entry["width"] ?? 0)×\(entry["height"] ?? 0)"
                                    + " mime=\(mime) 字节=\((entry["size"] as? Int) ?? 0) dataUrl=\(d.count) 字符"
-                                   + " 头部=\(String(d.prefix(28)))")
+                                   + " 长边档=\(entry["edge"] ?? 0) 质量=\(entry["quality"] ?? 0)"
+                                   + " 头部=\(entry["head"] ?? "?") 魔数=\(String(d.prefix(28)))")
             }
             let payload: [[String: Any]] = [entry]
             DispatchQueue.main.async {
@@ -266,31 +270,180 @@ final class WebViewController: UIViewController {
         }
     }
 
+    // MARK: - 图片通道自检（1.6.7）
+
+    /// 回答两个问题，都用真实编码器跑，不另写一套逻辑：
+    /// ①「完成裁切」与「跳过裁切」出来的文件格式 / 编码是否不同；
+    /// ② 同一张图换成无损 PNG，编码体积差多少（模型读取另由页面实测）。
+    /// 结果写进原生日志，并回给页面显示。
+    fileprivate func selfCheckImage(name: String, dataUrl: String) {
+        guard let image = Self.imageFromDataURL(dataUrl) else {
+            DiagLog.shared.add("[自检] 图片解码失败 name=\(name)")
+            emitSelfCheck(["ok": false, "error": "图片解码失败"])
+            return
+        }
+        let srcW = image.size.width * image.scale
+        let srcH = image.size.height * image.scale
+        DiagLog.shared.add("[自检] 开始 name=\(name) 源=\(Int(srcW))×\(Int(srcH))")
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let flat = WebViewController.flatten(image)   // 相册取出后统一 scale=1 / orientation=up
+
+            var rows: [[String: Any]] = []
+            func row(_ label: String, _ branch: String, _ img: UIImage) {
+                guard let e = self.encodeEntry(img, name: name, branch: branch) else {
+                    rows.append(["label": label, "branch": branch, "error": "编码失败"])
+                    return
+                }
+                rows.append([
+                    "label": label,
+                    "branch": branch,
+                    "src": e["src"] ?? "?",
+                    "mime": e["mime"] ?? "?",
+                    "bytes": e["size"] ?? 0,
+                    "width": e["width"] ?? 0,
+                    "height": e["height"] ?? 0,
+                    "edge": e["edge"] ?? 0,
+                    "quality": e["quality"] ?? 0,
+                    "head": e["head"] ?? "?",
+                    "dataUrl": e["dataUrl"] ?? ""
+                ])
+            }
+
+            row("跳过裁切", "skip", flat)
+            row("完成裁切（框=整图）", "done-full", flat)
+            // 真裁一次中心 72%，看的是「裁切会不会换格式」，顺带看档位变化
+            let fullW = flat.size.width * flat.scale
+            let fullH = flat.size.height * flat.scale
+            let cw = floor(fullW * 0.72), ch = floor(fullH * 0.72)
+            let r = CGRect(x: floor((fullW - cw) / 2), y: floor((fullH - ch) / 2), width: cw, height: ch)
+            if let cg = flat.cgImage?.cropping(to: r) {
+                row("完成裁切（中心 72%）", "done",
+                    UIImage(cgImage: cg, scale: 1, orientation: .up))
+            }
+
+            // 无损 PNG 对照：iOS 页面层的 canvasLossless 产出物，用来比较体积与格式
+            var pngRow: [String: Any] = ["label": "无损 PNG（对照）", "branch": "lossless",
+                                         "src": "png", "mime": "image/png"]
+            let budget = 1_800_000
+            var pngOut: (Data, CGFloat, CGFloat)?
+            for edge in [2200, 1800, 1500, 1200] {
+                guard let img = self.whiteBacked(flat, maxSide: CGFloat(edge)),
+                      let png = img.pngData() else { continue }
+                pngOut = (png, img.size.width * img.scale, img.size.height * img.scale)
+                if png.count <= budget { break }
+            }
+            if let p = pngOut {
+                pngRow["bytes"] = p.0.count
+                pngRow["width"] = Int(p.1.rounded())
+                pngRow["height"] = Int(p.2.rounded())
+                pngRow["head"] = Self.hexHead(p.0)
+                pngRow["dataUrl"] = "data:image/png;base64," + p.0.base64EncodedString()
+            } else {
+                pngRow["error"] = "PNG 编码失败"
+            }
+            rows.append(pngRow)
+
+            // 结论先判：两条裁切分支的 mime 与魔数是否一致
+            // 只看 JPEG 行（PNG 是对照组，不参与「裁切分支是否一致」的判定）
+            let jpegs = rows.filter { ($0["mime"] as? String) == "image/jpeg" }
+            let jpegMimes = Set(jpegs.compactMap { $0["mime"] as? String })
+            let jpegHeads = Set(jpegs.compactMap { $0["head"] as? String })
+            var verdict = "完成裁切与跳过裁切走同一条编码：JPEG（魔数 " + (jpegHeads.first ?? "?") + "）"
+            if jpegs.count < 2 {
+                verdict = "JPEG 样本不足，未能比较"
+            } else if jpegMimes.count > 1 || jpegHeads.count > 1 {
+                verdict = "两条分支编码不一致，需要进一步确认"
+            } else {
+                verdict += "，格式不受裁切选择影响"
+            }
+
+            for r2 in rows {
+                let label = (r2["label"] as? String) ?? "?"
+                let branch = (r2["branch"] as? String) ?? "?"
+                let srcKind = (r2["src"] as? String) ?? "?"
+                let mime = (r2["mime"] as? String) ?? "?"
+                let sizeText: String
+                if let b = r2["bytes"] as? Int { sizeText = "\(b)" }
+                else if let e = r2["error"] as? String { sizeText = e }
+                else { sizeText = "-" }
+                let width = (r2["width"] as? Int) ?? 0
+                let height = (r2["height"] as? Int) ?? 0
+                let edge = (r2["edge"] as? Int) ?? 0
+                let quality = (r2["quality"] as? Double) ?? 0
+                let head = (r2["head"] as? String) ?? "?"
+                DiagLog.shared.add("[自检] " + label + " 分支=\(branch) 源=\(srcKind)"
+                                   + " mime=\(mime) 字节=\(sizeText)"
+                                   + " \(width)×\(height)"
+                                   + " 长边档=\(edge) 质量=\(quality) 头=\(head)")
+            }
+            DiagLog.shared.add("[自检] 结论① " + verdict)
+
+            self.emitSelfCheck(["ok": true, "name": name, "verdict": verdict,
+                                "srcW": Int(srcW.rounded()), "srcH": Int(srcH.rounded()),
+                                "rows": rows])
+        }
+    }
+
+    /// 从 data URL 还原成 UIImage
+    static func imageFromDataURL(_ s: String) -> UIImage? {
+        guard let comma = s.firstIndex(of: ",") else { return nil }
+        let b64 = String(s[s.index(after: comma)...])
+        guard let data = Data(base64Encoded: b64) else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// 前 12 字节的十六进制：JPEG 应为 FF D8 FF，PNG 应为 89 50 4E 47
+    static func hexHead(_ d: Data, count: Int = 12) -> String {
+        d.prefix(count).map { String(format: "%02X", $0) }.joined(separator: " ")
+    }
+
+    private func emitSelfCheck(_ payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript("window.__selfCheck && window.__selfCheck(\(json));",
+                                             completionHandler: nil)
+        }
+    }
+
     /// 与 Android 对齐：Android 多数情况把源文件（JPEG）原样发出去；
     /// iOS 拿不到原始文件 Data，这里统一重编码成「白底不透明 JPEG」。
     /// 之前优先 PNG，部分中转/视觉模型收到 PNG 会返回 HTTP 200 但正文为空（token 照扣）。
-    private func encodeEntry(_ image: UIImage, name: String) -> [String: Any]? {
+    private func encodeEntry(_ image: UIImage, name: String, branch: String = "done") -> [String: Any]? {
         let w = image.size.width * image.scale
         let h = image.size.height * image.scale
         guard w > 0, h > 0 else { return nil }
 
         let budget = 1_800_000
         var chosen: (data: Data, mime: String, w: CGFloat, h: CGFloat)?
+        // 实际落在哪一档（1.6.7 起写进日志：自检要能比较两条分支的档位与体积）
+        var chosenEdge = 0
+        var chosenQuality = 0.0
 
         outer: for edge in [2200, 1800, 1500, 1200] {
             guard let img = whiteBacked(image, maxSide: CGFloat(edge)) else { continue }
             for q in [0.9, 0.85, 0.8] {
                 guard let jpeg = img.jpegData(compressionQuality: q) else { continue }
                 chosen = (jpeg, "image/jpeg", img.size.width * img.scale, img.size.height * img.scale)
+                chosenEdge = edge
+                chosenQuality = q
                 if jpeg.count <= budget { break outer }
             }
         }
         guard let picked = chosen else { return nil }
         var entry: [String: Any] = [
             "name": name,
+            // 1.6.7：把分支和编码路径一起带给页面，自检才能证明「两个按钮同一种编码」
+            "branch": branch,
+            "src": "whiteback-jpeg",
             "mime": picked.mime,
             "dataUrl": "data:\(picked.mime);base64," + picked.data.base64EncodedString(),
             "size": picked.data.count,
+            "edge": chosenEdge,
+            "quality": chosenQuality,
+            "head": Self.hexHead(picked.data),
             "width": Int(picked.w.rounded()),
             "height": Int(picked.h.rounded())
         ]
@@ -454,6 +607,9 @@ final class WebViewController: UIViewController {
             saveFileToIndex(name: str(0), mime: str(1), base64: str(2))
         case "pickPhoto":
             pickPhotos()
+        case "selfCheckImage":
+            // 1.6.7 图片通道自检：用真实编码器比较「完成裁切 / 跳过裁切」与无损 PNG
+            selfCheckImage(name: str(0), dataUrl: str(1))
         case "signingInfo":
             injectSigningInfo()
         case "diag":

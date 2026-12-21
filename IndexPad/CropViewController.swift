@@ -290,6 +290,9 @@ final class CropViewController: UIViewController {
 
     /// 回传裁剪后的图片（跳过时为原图）
     var onFinish: ((UIImage) -> Void)?
+    /// 用户走的是哪条分支：done / done-full（框≈整图）/ skip。
+    /// 1.6.7 起写进诊断日志 —— 用来证明两条路径出来的是同一种编码。
+    private(set) var branch = "done"
     /// 放弃整批
     var onCancel: (() -> Void)?
 
@@ -405,6 +408,7 @@ final class CropViewController: UIViewController {
     }
 
     @objc private func didTapSkip() {
+        branch = "skip"
         onFinish?(image)
     }
 
@@ -417,6 +421,7 @@ final class CropViewController: UIViewController {
         let full = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
         // 框几乎等于整图时不必再裁一次
         if rect.width >= full.width - 0.5 && rect.height >= full.height - 0.5 {
+            branch = "done-full"
             onFinish?(image)
             return
         }

@@ -58,6 +58,12 @@ final class ChatClient: NSObject {
         var bytes = 0
         /// 已解析出的正文字符数（含思考），用来发现「HTTP 200 但什么都没吐」
         var chars = 0
+        /// 真正通过 __nativeChunk 送到页面的字符数（1.6.7 新增）。
+        /// 判空必须用这个而不是 chars：只回 tool_calls 时 chars 是 0，但页面拿到了工具调用；
+        /// 上游只吐 role / finish_reason / usage 时两端都是 0 —— 统一按「页面实际收到多少」判定。
+        var emittedChars = 0
+        /// 最近 1KB 原始流：空响应时把服务端到底发了什么带进日志
+        var rawTail = Data()
         var flags = RequestFlags()
         var retry: ((RequestFlags) -> Void)?
         /// 流式 tool_calls：按 index 拼 name / arguments
@@ -105,6 +111,8 @@ final class ChatClient: NSObject {
         let tools = (payload["tools"] as? [[String: Any]]) ?? []
         // 页面上的「请求时开启推理」开关（1.3.7）
         let wantThinking = (payload["thinking"] as? Bool) ?? true
+        // 图片自检的实测请求会带一个小上限：只为验证「这张图读不读得到」，不必花大 token
+        let maxTokens = (payload["max_tokens"] as? Int) ?? 0
 
         // 上次学到的「这家接口不认哪些字段」：直接从被剔除的状态起跑，省掉那次 400
         let caps = (payload["caps"] as? [String: Any]) ?? [:]
@@ -144,7 +152,8 @@ final class ChatClient: NSObject {
         let makeBody: (RequestFlags) -> Data = { [weak self] flags in
             self?.buildBody(model: model, system: systemPrompt, messages: messages,
                             temperature: temperature, tools: tools,
-                            flags: flags, wantThinking: wantThinking) ?? Data()
+                            flags: flags, wantThinking: wantThinking,
+                            maxTokens: maxTokens) ?? Data()
         }
         var start: ((RequestFlags) -> Void)!
         start = { [weak self] flags in
@@ -344,7 +353,8 @@ final class ChatClient: NSObject {
                            temperature: Double,
                            tools: [[String: Any]],
                            flags: RequestFlags,
-                           wantThinking: Bool) -> Data {
+                           wantThinking: Bool,
+                           maxTokens: Int = 0) -> Data {
         var out: [[String: Any]] = []
         let sys = system.trimmingCharacters(in: .whitespacesAndNewlines)
         if !sys.isEmpty {
@@ -383,6 +393,9 @@ final class ChatClient: NSObject {
         ]
         if wantThinking && flags.thinking {
             Self.applyThinking(&body, model: model)
+        }
+        if maxTokens > 0 {
+            body["max_tokens"] = maxTokens
         }
         if flags.usage {
             body["stream_options"] = ["include_usage": true]
@@ -541,6 +554,9 @@ final class ChatClient: NSObject {
         let reason = state.pendingReason
         state.pendingDelta = ""
         state.pendingReason = ""
+        if !delta.isEmpty || !reason.isEmpty {
+            state.emittedChars += delta.count + reason.count
+        }
         lock.unlock()
         guard !delta.isEmpty || !reason.isEmpty else { return }
         emit("window.__nativeChunk(\(jsString(state.reqId)),\(jsString(delta)),\(jsString(reason)))")
@@ -733,6 +749,11 @@ extension ChatClient: URLSessionDataDelegate {
             DiagLog.shared.add("首个字节 req=\(state.reqId) 耗时 \(ms)ms")
         }
         state.bytes += data.count
+        // 留最近 1KB 原始流：空响应时它是唯一能说明「服务端到底发了什么」的证据
+        state.rawTail.append(data)
+        if state.rawTail.count > 1024 {
+            state.rawTail.removeFirst(state.rawTail.count - 1024)
+        }
 
         // 非 2xx：先攒起来，结束时统一作为错误信息返回
         if state.httpStatus != 0 && !(200..<300).contains(state.httpStatus) {
@@ -765,10 +786,40 @@ extension ChatClient: URLSessionDataDelegate {
         let ms = Int(Date().timeIntervalSince(state.startedAt) * 1000)
         let firstMs = state.firstByteAt.map { Int($0.timeIntervalSince(state.startedAt) * 1000) } ?? -1
         let firstDesc = firstMs < 0 ? "无（未收到任何内容）" : "\(firstMs)ms"
+        // 流已结束但缓冲区里还剩没换行的残行：原来直接丢掉。
+        // 服务端最后一个 data: 不带 \n 时，那一段就是整轮唯一的正文 —— 必须补解析一次。
+        var residualBytes = 0
+        if state.httpStatus == 0 || (200..<300).contains(state.httpStatus) {
+            let rest = state.buffer
+            residualBytes = rest.count
+            state.buffer = Data()
+            if !rest.isEmpty,
+               let line = String(data: rest, encoding: .utf8)?
+                   .trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty {
+                DiagLog.shared.add("收尾残行 req=\(state.reqId) \(rest.count) 字节，补解析一次")
+                consume(line: line, state: state)
+            }
+        }
+        // 判空依据要在同一时刻取：pendingLeft 取 flush 之前的（那时才是真正的「还没送出去」），
+        // 其余取 flush 之后的（那才是页面最终能收到的）。
+        lock.lock()
+        let pendingLeft = state.pendingDelta.count + state.pendingReason.count
+        lock.unlock()
+        // 先把节流队列里的尾巴真的送给页面，再取快照 —— 否则「正常」这一行会少算最后一批
+        flush(state: state)
+        lock.lock()
+        let parsedChars = state.chars
+        let emittedChars = state.emittedChars
+        let toolCount = state.toolCalls.count
+        let bufferLeft = residualBytes   // 结尾没换行、已补解析的字节数
+        let rawTail = String(data: state.rawTail.suffix(300), encoding: .utf8) ?? ""
+        lock.unlock()
         func logEnd(_ result: String) {
             DiagLog.shared.add("结束 req=\(state.reqId) \(result) 状态=\(state.httpStatus)"
                                + " 总耗时=\(ms)ms 首字节=" + firstDesc
-                               + " 收到=\(state.bytes) 字节")
+                               + " 收到=\(state.bytes) 字节"
+                               + " chars=\(parsedChars) emitted=\(emittedChars)"
+                               + " tools=\(toolCount) pending 剩余=\(pendingLeft) 未成行=\(bufferLeft)B")
         }
 
         // 取消
@@ -827,20 +878,36 @@ extension ChatClient: URLSessionDataDelegate {
             return
         }
 
-        // 2xx 但一个正文字符都没有、也没有工具调用：多半是请求体被网关吞掉、
-        // 模型名不认识、或接口用 200 返回了非流式的错误体。
-        // 原来这里会静默成功，页面上只留一个空气泡，用户完全看不到原因。
-        if state.chars == 0 && state.toolCalls.isEmpty {
+        // 2xx 但页面一个字都没收到（1.6.7 改口径）。
+        // 原来用 state.chars 判定，而它统计的是「解析到的字符」：
+        //   · 上游只发 role / finish_reason / usage 时 chars 也是 0；
+        //   · 只发 tool_calls 时 chars 是 0，但页面其实拿到了工具调用，不算空。
+        // 两种被混在一起，于是同轮出现两条互斥记录：原生「结束 正常」、页面「chunk 0 · 正文 0 字」。
+        if emittedChars == 0 && toolCount == 0 {
             let hint = state.bytes == 0
                 ? "接口没有任何返回（连接被服务端关闭）"
                 : "接口返回了 \(state.bytes) 字节，但没有解析出正文"
+            // 把服务端原样发了什么留在日志里 —— 一次就能确认是网关、是空壳 SSE，还是只发 usage
+            DiagLog.shared.add("空响应原始流 req=\(state.reqId) pending=\(pendingLeft) 字符"
+                               + " 未成行=\(bufferLeft)B raw="
+                               + (rawTail.isEmpty ? "(空)" : rawTail
+                                    .replacingOccurrences(of: "\r", with: "\\r")
+                                    .replacingOccurrences(of: "\n", with: "\\n")))
             logEnd("空响应：" + hint)
             emitError(state.reqId, hint + "。可先试：新建对话、去掉图片重发，或换一个模型。")
             stopFlushTimerIfIdle()
             return
         }
+        // 只回了工具调用、没有正文：不是空响应，工具要照常交给页面执行
+        if emittedChars == 0 {
+            logEnd("只回了工具调用（无正文）：tools=\(toolCount)")
+            emitToolCalls(state)
+            emitCaps(state)
+            emitDone(state.reqId)
+            stopFlushTimerIfIdle()
+            return
+        }
         logEnd("正常")
-        flush(state: state)
         emitToolCalls(state)
         // 本轮成功：把最终字段状态回给页面存起来（失败不记，避免把偶发故障固化）
         emitCaps(state)
